@@ -28,10 +28,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import combinations
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models.product import Product
+from app.models.product import YACHAY_AFFILIATION_TYPES, Product
 from app.models.product_bibliometrics import QUARTILES, ProductBibliometrics
 from app.models.user import ROLE_PROFESSOR, User
 from app.services.catalog_service import CATALOG_STATUS
@@ -98,6 +98,11 @@ class _Work:
         return (self.metrics.sjr_quartile if self.metrics else None) or NO_QUARTILE
 
     @property
+    def contribution_type(self) -> str | None:
+        """Subtipo de obra de relevancia registrado; si no hay, el tipo de Crossref/OpenAlex."""
+        return self.product.work_type or (self.metrics.contribution_type if self.metrics else None)
+
+    @property
     def year(self) -> int:
         return self.product.year
 
@@ -130,9 +135,17 @@ def load_works(db: Session, filters: MetricFilters = NO_FILTERS) -> tuple[list[_
     if filters.year_to is not None:
         query = query.where(Product.year <= filters.year_to)
     if filters.affiliation == AFFILIATION_YACHAY:
-        query = query.where(ProductBibliometrics.yachay_affiliation == "si")
+        # La afiliación registrada en la obra (formulario o base consolidada) o la de los indicadores.
+        query = query.where(
+            or_(
+                Product.affiliation_type.in_(YACHAY_AFFILIATION_TYPES),
+                ProductBibliometrics.yachay_affiliation == "si",
+            )
+        )
     if filters.contribution_type:
-        query = query.where(ProductBibliometrics.contribution_type == filters.contribution_type)
+        query = query.where(
+            func.coalesce(Product.work_type, ProductBibliometrics.contribution_type) == filters.contribution_type
+        )
     if filters.quartile == NO_QUARTILE:
         # Sin fila de indicadores, el outer join deja el cuartil en NULL: tampoco tiene cuartil.
         query = query.where(ProductBibliometrics.sjr_quartile.is_(None))
@@ -175,7 +188,7 @@ def overview(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     years = [w.year for w in works]
     retrieved = [w.metrics.retrieved_at for w in with_metrics if w.metrics.retrieved_at]
     lines = Counter(w.research_line for w in works)
-    types = Counter(w.metrics.contribution_type if w.metrics else None for w in works)
+    types = Counter(w.contribution_type for w in works)
 
     return {
         "total_products": len(works),
@@ -320,7 +333,7 @@ def filter_options(db: Session) -> dict:
         key=_name_key,
     )
     years = [w.year for w in works]
-    types = Counter(w.metrics.contribution_type for w in works if w.metrics and w.metrics.contribution_type)
+    types = Counter(w.contribution_type for w in works if w.contribution_type)
     quartiles = Counter(w.quartile for w in works)
     return {
         "departments": departments,

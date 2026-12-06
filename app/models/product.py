@@ -11,6 +11,18 @@ from app.db.base import Base
 from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
+# Catálogos de los campos pedidos por el cliente (migración 0008). Se validan en la API
+# (app/schemas/product.py); las etiquetas en español viven en el frontend (constants/products.js).
+# Subtipo de una «obra de relevancia» (type='publicacion'): artículo, capítulo de libro, proceedings…
+WORK_TYPES = ("articulo", "articulo_revision", "capitulo_libro", "proceedings", "libro", "editorial")
+# Tipo de investigación según su método.
+RESEARCH_TYPES = ("teorica", "empirica", "revision_sistematica", "desarrollo_tecnologico", "estudio_caso", "mixta")
+# Afiliación de la obra respecto de Yachay Tech.
+AFFILIATION_TYPES = ("solo_yachay", "yachay_y_otra", "otra_institucion", "no_verificable")
+YACHAY_AFFILIATION_TYPES = ("solo_yachay", "yachay_y_otra")
+# Financiamiento de un proyecto.
+FUNDING_TYPES = ("interno", "externo", "cooperacion", "sin_financiamiento")
+
 
 class Product(Base):
     __tablename__ = "products"
@@ -46,17 +58,31 @@ class Product(Base):
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     authors: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     year: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Una línea oficial de la ECMC o, si el profesor eligió «Otra», el texto que escribió.
     research_line: Mapped[str] = mapped_column(String(255), nullable=False)
     abstract: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Comunes a obras y proyectos (0008); opcionales porque lo importado no siempre los trae.
+    research_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    affiliation_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
 
-    # Publications only fields
+    # Publications only fields (obra de relevancia)
     # Único (los NULL no cuentan): un mismo DOI no puede registrarse dos veces (409)
     doi: Mapped[str | None] = mapped_column(String(255), nullable=True, unique=True, index=True)
     venue: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    work_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    issn: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    publisher: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    volume: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    issue: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    pages: Mapped[str | None] = mapped_column(String(30), nullable=True)
 
     # Projects only fields
     project_code: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)
     project_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    principal_investigator: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    end_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    funding_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    funding_entity: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     # Estado del flujo de consolidación (CA34, CA35, CA36)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="cargado", server_default="cargado")

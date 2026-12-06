@@ -30,11 +30,24 @@ class CatalogProductResponse(BaseModel):
     authors: list[str]
     year: int
     research_line: str
+    research_type: str | None = None
+    affiliation_type: str | None = None
     abstract: str | None = None
     doi: str | None = None
     venue: str | None = None
+    # Obra de relevancia: subtipo y datos de la edición
+    work_type: str | None = None
+    issn: str | None = None
+    publisher: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    pages: str | None = None
     project_code: str | None = None
     project_status: str | None = None
+    principal_investigator: str | None = None
+    end_year: int | None = None
+    funding_type: str | None = None
+    funding_entity: str | None = None
     # Trazabilidad de HU12: de dónde salió la obra consolidada ('manual' revisada u 'orcid').
     source: str
     created_at: datetime

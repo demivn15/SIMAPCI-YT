@@ -12,8 +12,14 @@
  * coincide, no se guarda y se informa con qué coincidió (CA20); si no hay identificador, se
  * guarda igual y la confirmación avisa que no se pudo verificar (CA21).
  *
- * Se muestra como la ventana «Registrar publicación / Registrar proyecto» del prototipo,
+ * Se muestra como la ventana «Registrar obra de relevancia / Registrar proyecto» del prototipo,
  * en un solo formulario (las pruebas de HU03, HU04 y HU07 lo usan así).
+ *
+ * Cambios pedidos por el cliente (migración 0008): «Obra de relevancia» con su subtipo y los
+ * datos de la edición, línea de investigación «Otra» con texto libre, tipo de investigación,
+ * tipo de afiliación, cuartil y citas (para que la obra sume en las estadísticas) y el formato
+ * de proyecto (investigador principal, fin previsto y financiamiento). Todos son opcionales
+ * salvo el texto de «Otra», así que el registro de antes sigue funcionando igual.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -31,7 +37,17 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { PRODUCT_TYPES, PROJECT_STATUSES, RESEARCH_LINES } from '../constants/products';
+import {
+  AFFILIATION_TYPES,
+  FUNDING_TYPES,
+  OTHER_RESEARCH_LINE,
+  PRODUCT_TYPES,
+  PROJECT_STATUSES,
+  RESEARCH_LINES,
+  RESEARCH_TYPES,
+  SJR_QUARTILES,
+  WORK_TYPES,
+} from '../constants/products';
 import {
   checkProductExistence,
   createProduct,
@@ -49,10 +65,27 @@ const EMPTY_FORM = {
   authors: '',
   year: '',
   researchLine: '',
+  researchLineOther: '',
+  researchType: '',
+  affiliationType: '',
   venue: '',
   abstract: '',
+  // Obra de relevancia
+  workType: 'articulo',
+  issn: '',
+  publisher: '',
+  volume: '',
+  issue: '',
+  pages: '',
+  sjrQuartile: '',
+  citations: '',
+  // Proyecto
   projectCode: '',
   projectStatus: 'activo',
+  principalInvestigator: '',
+  endYear: '',
+  fundingType: '',
+  fundingEntity: '',
 };
 
 // Campos que puede precargar la consulta por DOI (HU03, CA07): siempre una publicación.
@@ -68,6 +101,8 @@ const PDF_AUTOFILL_FIELDS = {
 };
 
 const CURRENT_YEAR = new Date().getFullYear();
+// Un proyecto puede planificarse a varios años (mismo límite que la API).
+const MAX_PROJECT_YEARS_AHEAD = 20;
 
 const labelClass = 'field-label';
 
@@ -153,6 +188,23 @@ function validate(form) {
     errors.year = `Ingresa un año entre 1900 y ${CURRENT_YEAR + 1}.`;
   }
   if (!form.researchLine) errors.researchLine = 'Selecciona una línea de investigación.';
+  else if (form.researchLine === OTHER_RESEARCH_LINE && !form.researchLineOther.trim()) {
+    errors.researchLineOther = 'Escribe la línea de investigación.';
+  }
+
+  if (form.type === 'publicacion' && form.citations.trim()) {
+    const citations = Number(form.citations);
+    if (!Number.isInteger(citations) || citations < 0) errors.citations = 'Las citas deben ser un número entero desde 0.';
+  }
+  if (form.type === 'proyecto' && form.endYear.trim()) {
+    const endYear = Number(form.endYear);
+    const maxYear = CURRENT_YEAR + MAX_PROJECT_YEARS_AHEAD;
+    if (!Number.isInteger(endYear) || endYear < 1900 || endYear > maxYear) {
+      errors.endYear = `Ingresa un año entre 1900 y ${maxYear}.`;
+    } else if (Number.isInteger(year) && endYear < year) {
+      errors.endYear = 'El proyecto no puede terminar antes de empezar.';
+    }
+  }
 
   if (form.type === 'publicacion' && form.doi.trim() && !isValidDoi(normalizeDoi(form.doi))) {
     errors.doi = 'El DOI debe tener la forma 10.xxxx/xxxxx.';
@@ -163,19 +215,39 @@ function validate(form) {
   return errors;
 }
 
+// Texto opcional: vacío se envía como null.
+const optional = (value) => value.trim() || null;
+
 function toPayload(form) {
   const isPublication = form.type === 'publicacion';
+  const onlyPublication = (value) => (isPublication ? value : null);
+  const onlyProject = (value) => (isPublication ? null : value);
   return {
     type: form.type,
     title: form.title.trim(),
     authors: form.authors.split(',').map((name) => name.trim()).filter(Boolean),
     year: Number(form.year),
     research_line: form.researchLine,
+    research_line_other: form.researchLine === OTHER_RESEARCH_LINE ? form.researchLineOther.trim() : null,
+    research_type: form.researchType || null,
+    affiliation_type: form.affiliationType || null,
     abstract: form.abstract.trim() || null,
     doi: isPublication && form.doi.trim() ? normalizeDoi(form.doi) : null,
     venue: isPublication ? form.venue.trim() || null : null,
+    work_type: onlyPublication(form.workType || null),
+    issn: onlyPublication(optional(form.issn)),
+    publisher: onlyPublication(optional(form.publisher)),
+    volume: onlyPublication(optional(form.volume)),
+    issue: onlyPublication(optional(form.issue)),
+    pages: onlyPublication(optional(form.pages)),
+    sjr_quartile: onlyPublication(form.sjrQuartile || null),
+    citations: onlyPublication(form.citations.trim() ? Number(form.citations) : null),
     project_code: isPublication ? null : form.projectCode.trim().toUpperCase(),
     project_status: isPublication ? null : form.projectStatus,
+    principal_investigator: onlyProject(optional(form.principalInvestigator)),
+    end_year: onlyProject(form.endYear.trim() ? Number(form.endYear) : null),
+    funding_type: onlyProject(form.fundingType || null),
+    funding_entity: onlyProject(optional(form.fundingEntity)),
   };
 }
 
@@ -281,6 +353,19 @@ function FieldError({ id, message }) {
 
 function focusField(name) {
   document.getElementById(name)?.focus();
+}
+
+function CatalogOptions({ options, empty }) {
+  return (
+    <>
+      {empty && <option value="">{empty}</option>}
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </>
+  );
 }
 
 function PrefilledBadge({ show }) {
@@ -512,7 +597,7 @@ export default function RegisterProductPage() {
             </span>
             <div>
               <h2 id="register-heading" className="display">
-                {isPublication ? 'Registrar publicación' : 'Registrar proyecto'}
+                {isPublication ? 'Registrar obra de relevancia' : 'Registrar proyecto'}
               </h2>
               <p>Complete los datos y verifique la información antes de guardar.</p>
             </div>
@@ -579,6 +664,18 @@ export default function RegisterProductPage() {
                   </div>
                 </fieldset>
 
+                {/* Subtipo de la obra de relevancia (pedido del cliente) */}
+                {isPublication && (
+                  <div>
+                    <label htmlFor="workType" className={labelClass}>
+                      Tipo de obra
+                    </label>
+                    <select {...fieldProps('workType')} disabled={isSaving}>
+                      <CatalogOptions options={WORK_TYPES} empty="Sin especificar" />
+                    </select>
+                  </div>
+                )}
+
                 {/* Autocompletado por DOI (CA07, CA08, T-HU07-04) */}
                 {isPublication && (
                   <div className="form-panel">
@@ -625,7 +722,7 @@ export default function RegisterProductPage() {
                 <div className="form-panel">
                   <p className="form-panel-title">
                     <FileCheck2 size={15} aria-hidden="true" />
-                    {isPublication ? 'Cargar documento de la publicación (PDF)' : 'Cargar documento del proyecto (PDF)'}
+                    {isPublication ? 'Cargar documento de la obra (PDF)' : 'Cargar documento del proyecto (PDF)'}
                   </p>
                   <p className="field-hint" id="file-hint">
                     Sube el PDF del documento para validar su integridad y extraer los campos automáticamente. Los
@@ -697,42 +794,181 @@ export default function RegisterProductPage() {
                           {line}
                         </option>
                       ))}
+                      <option value={OTHER_RESEARCH_LINE}>Otra (escribir)</option>
                     </select>
                     <FieldError id="researchLine-error" message={errors.researchLine} />
                   </div>
                 </div>
 
-                {isPublication ? (
+                {/* Línea «Otra»: la investigación se hizo con otra área (pedido del cliente) */}
+                {form.researchLine === OTHER_RESEARCH_LINE && (
                   <div>
-                    <label htmlFor="venue" className={labelClass}>
-                      Revista, congreso o editorial
-                      <PrefilledBadge show={prefilled.includes('venue')} />
+                    <label htmlFor="researchLineOther" className={labelClass}>
+                      Escribe la otra línea *
                     </label>
-                    <input {...fieldProps('venue')} type="text" />
+                    <p className="field-hint" id="researchLineOther-hint">
+                      Por ejemplo, cuando la investigación se hizo junto con otra área.
+                    </p>
+                    <input
+                      {...fieldProps('researchLineOther')}
+                      type="text"
+                      maxLength={255}
+                      placeholder="p. ej., Bioinformática"
+                      aria-describedby={['researchLineOther-hint', errors.researchLineOther && 'researchLineOther-error']
+                        .filter(Boolean)
+                        .join(' ')}
+                    />
+                    <FieldError id="researchLineOther-error" message={errors.researchLineOther} />
                   </div>
+                )}
+
+                <div className="grid-2">
+                  <div>
+                    <label htmlFor="researchType" className={labelClass}>
+                      Tipo de investigación
+                    </label>
+                    <select {...fieldProps('researchType')} disabled={isSaving}>
+                      <CatalogOptions options={RESEARCH_TYPES} empty="Sin especificar" />
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="affiliationType" className={labelClass}>
+                      Tipo de afiliación
+                    </label>
+                    <select {...fieldProps('affiliationType')} disabled={isSaving}>
+                      <CatalogOptions options={AFFILIATION_TYPES} empty="Sin especificar" />
+                    </select>
+                  </div>
+                </div>
+
+                {isPublication ? (
+                  <>
+                    <div>
+                      <label htmlFor="venue" className={labelClass}>
+                        Revista, congreso o editorial
+                        <PrefilledBadge show={prefilled.includes('venue')} />
+                      </label>
+                      <input {...fieldProps('venue')} type="text" />
+                    </div>
+
+                    {/* Datos de la edición (como en la base consolidada) */}
+                    <div className="grid-2">
+                      <div>
+                        <label htmlFor="issn" className={labelClass}>
+                          ISSN o ISBN
+                        </label>
+                        <input {...fieldProps('issn')} type="text" maxLength={20} placeholder="p. ej., 2194-5357" />
+                      </div>
+                      <div>
+                        <label htmlFor="publisher" className={labelClass}>
+                          Casa editorial
+                        </label>
+                        <input {...fieldProps('publisher')} type="text" maxLength={255} placeholder="p. ej., Springer" />
+                      </div>
+                    </div>
+                    <div className="grid-3">
+                      <div>
+                        <label htmlFor="volume" className={labelClass}>
+                          Volumen
+                        </label>
+                        <input {...fieldProps('volume')} type="text" maxLength={20} />
+                      </div>
+                      <div>
+                        <label htmlFor="issue" className={labelClass}>
+                          Número
+                        </label>
+                        <input {...fieldProps('issue')} type="text" maxLength={20} />
+                      </div>
+                      <div>
+                        <label htmlFor="pages" className={labelClass}>
+                          Páginas
+                        </label>
+                        <input {...fieldProps('pages')} type="text" maxLength={30} placeholder="p. ej., 101-118" />
+                      </div>
+                    </div>
+
+                    {/* Indicadores: así la obra suma en las estadísticas al ser verificada */}
+                    <div className="grid-2">
+                      <div>
+                        <label htmlFor="sjrQuartile" className={labelClass}>
+                          Cuartil SJR
+                        </label>
+                        <select {...fieldProps('sjrQuartile')} disabled={isSaving}>
+                          <option value="">Sin cuartil o no lo sé</option>
+                          {SJR_QUARTILES.map((quartile) => (
+                            <option key={quartile} value={quartile}>
+                              {quartile}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="citations" className={labelClass}>
+                          Citas
+                        </label>
+                        <input {...fieldProps('citations')} type="text" inputMode="numeric" placeholder="Vacío si no se conoce" />
+                        <FieldError id="citations-error" message={errors.citations} />
+                      </div>
+                    </div>
+                  </>
                 ) : (
-                  <div className="grid-2">
-                    <div>
-                      <label htmlFor="projectCode" className={labelClass}>
-                        Código institucional del proyecto *
-                        <PrefilledBadge show={prefilled.includes('projectCode')} />
-                      </label>
-                      <input {...fieldProps('projectCode')} type="text" placeholder="p. ej., ECMC-INV-2024-008" />
-                      <FieldError id="projectCode-error" message={errors.projectCode} />
+                  <>
+                    <div className="grid-2">
+                      <div>
+                        <label htmlFor="projectCode" className={labelClass}>
+                          Código institucional del proyecto *
+                          <PrefilledBadge show={prefilled.includes('projectCode')} />
+                        </label>
+                        <input {...fieldProps('projectCode')} type="text" placeholder="p. ej., ECMC-INV-2024-008" />
+                        <FieldError id="projectCode-error" message={errors.projectCode} />
+                      </div>
+                      <div>
+                        <label htmlFor="projectStatus" className={labelClass}>
+                          Estado del proyecto *
+                        </label>
+                        <select {...fieldProps('projectStatus')} disabled={isSaving}>
+                          {PROJECT_STATUSES.map((status) => (
+                            <option key={status.value} value={status.value}>
+                              {status.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                    <div>
-                      <label htmlFor="projectStatus" className={labelClass}>
-                        Estado del proyecto *
-                      </label>
-                      <select {...fieldProps('projectStatus')} disabled={isSaving}>
-                        {PROJECT_STATUSES.map((status) => (
-                          <option key={status.value} value={status.value}>
-                            {status.label}
-                          </option>
-                        ))}
-                      </select>
+
+                    {/* Formato de proyecto (pedido del cliente) */}
+                    <div className="grid-2">
+                      <div>
+                        <label htmlFor="principalInvestigator" className={labelClass}>
+                          Investigador principal
+                        </label>
+                        <input {...fieldProps('principalInvestigator')} type="text" maxLength={255} />
+                      </div>
+                      <div>
+                        <label htmlFor="endYear" className={labelClass}>
+                          Fin previsto (año)
+                        </label>
+                        <input {...fieldProps('endYear')} type="text" inputMode="numeric" maxLength={4} placeholder="p. ej., 2027" />
+                        <FieldError id="endYear-error" message={errors.endYear} />
+                      </div>
                     </div>
-                  </div>
+                    <div className="grid-2">
+                      <div>
+                        <label htmlFor="fundingType" className={labelClass}>
+                          Financiamiento
+                        </label>
+                        <select {...fieldProps('fundingType')} disabled={isSaving}>
+                          <CatalogOptions options={FUNDING_TYPES} empty="Sin especificar" />
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="fundingEntity" className={labelClass}>
+                          Entidad financiadora
+                        </label>
+                        <input {...fieldProps('fundingEntity')} type="text" maxLength={255} placeholder="p. ej., SENESCYT" />
+                      </div>
+                    </div>
+                  </>
                 )}
 
                 <div>

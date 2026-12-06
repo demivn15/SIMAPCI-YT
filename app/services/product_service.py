@@ -8,6 +8,7 @@ traduce a códigos de estado (igual que user_service.py).
 
 from datetime import datetime
 from app.models.product import Product
+from app.models.product_bibliometrics import ProductBibliometrics
 from app.models.user import User
 from app.schemas.product import ProductCreate
 from app.services.notification_service import (
@@ -19,6 +20,8 @@ from app.services.product_identity_service import find_existing_product
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+MANUAL_METRICS_SOURCE = "Registro manual del profesor"
 
 
 class ProductError(Exception):
@@ -48,6 +51,18 @@ class ProductService:
         check = find_existing_product(db, doi=data.doi, project_code=data.project_code)
         return check.field if check.exists else None
 
+    @staticmethod
+    def _manual_bibliometrics(product_id: str, data: ProductCreate) -> ProductBibliometrics | None:
+        """Indicadores que el profesor escribió en el registro manual, o None si no escribió ninguno."""
+        if data.sjr_quartile is None and data.citations is None:
+            return None
+        return ProductBibliometrics(
+            product_id=product_id,
+            sjr_quartile=data.sjr_quartile,
+            citations=data.citations,
+            data_source=MANUAL_METRICS_SOURCE,
+        )
+
     @classmethod
     def create_product(cls, db: Session, owner_id: str | None, data: ProductCreate) -> Product:
         """Guarda el producto a nombre del profesor, con estado inicial 'cargado'."""
@@ -67,10 +82,16 @@ class ProductService:
             school=owner.school,
             status="cargado",
             source="manual",
-            **data.model_dump(),
+            **data.product_columns(),
         )
         db.add(product)
         try:
+            db.flush()
+            # Cuartil y citas escritos a mano: así la obra suma en las estadísticas como las
+            # cargadas desde la base consolidada (pedido del cliente).
+            metrics = cls._manual_bibliometrics(product.id, data)
+            if metrics is not None:
+                db.add(metrics)
             db.commit()
         except IntegrityError as exc:
             db.rollback()

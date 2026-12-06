@@ -6,6 +6,7 @@
  * valor que no existe se ignora, para que un enlace alterado no deje la página en un estado
  * imposible. Los nombres de los parámetros son los mismos de la API (app/api/v1/metrics.py).
  */
+import { WORK_TYPES } from '../constants/products';
 
 export const EMPTY_ANALYSIS_FILTERS = Object.freeze({
   department: '',
@@ -33,11 +34,17 @@ export const QUARTILE_OPTIONS = [
 
 const VALID_QUARTILES = new Set(QUARTILE_OPTIONS.map((option) => option.value));
 const YEAR_PATTERN = /^\d{4}$/;
-// Texto libre con un tope de longitud y sin caracteres de control (departamento y tipo).
-const TEXT_PATTERN = /^[\p{L}\p{N} .,'()-]{1,80}$/u;
+// Texto libre con un tope de longitud y sin caracteres de control (departamento y tipo). El guion
+// bajo es parte de los subtipos de obra de relevancia (capitulo_libro, articulo_revision…).
+const TEXT_PATTERN = /^[\p{L}\p{N} .,'()_-]{1,80}$/u;
 
-/** Tipos de contribución de Crossref/OpenAlex, en español. */
+/**
+ * Tipos de contribución, en español: primero los subtipos de obra de relevancia que se registran
+ * en la plataforma (migración 0008) y después los de Crossref/OpenAlex, para las obras que no
+ * tienen subtipo registrado.
+ */
 const CONTRIBUTION_LABELS = {
+  ...Object.fromEntries(WORK_TYPES.map((option) => [option.value, option.label])),
   'journal-article': 'Artículo de revista',
   article: 'Artículo (sin precisar)',
   'book-chapter': 'Capítulo de libro',

@@ -7,9 +7,13 @@ from datetime import date, datetime
 from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.models.product import AFFILIATION_TYPES, FUNDING_TYPES, RESEARCH_TYPES, WORK_TYPES
+from app.models.product_bibliometrics import QUARTILES
 from app.utils.identifiers import is_valid_doi, normalize_doi, normalize_project_code
 
 MIN_YEAR = 1900
+# Un proyecto puede planificarse a varios años; más allá de esto es un error de digitación.
+MAX_PROJECT_YEARS_AHEAD = 20
 RESEARCH_LINES = (
     "Ecuaciones diferenciales, análisis matemático, modelamiento y optimización",
     "Ciencia de datos",
@@ -19,6 +23,25 @@ RESEARCH_LINES = (
     "Ciencia, Tecnología y Sociedad",
 )
 PROJECT_STATUSES = ("activo", "en_pausa", "finalizado", "cancelado")
+# Opción «Otra» de la línea de investigación: la investigación se hizo con otra área y el
+# profesor escribe la línea en `research_line_other`. Se guarda el texto escrito. En el
+# catálogo, filtrar por «Otra» devuelve todo lo que no está en una línea oficial.
+OTHER_RESEARCH_LINE = "Otra"
+
+# Campos que solo tienen sentido en una obra o en un proyecto: se vacían en el otro tipo.
+PUBLICATION_ONLY_FIELDS = ("doi", "venue", "work_type", "issn", "publisher", "volume", "issue", "pages",
+                           "sjr_quartile", "citations")
+PROJECT_ONLY_FIELDS = ("project_status", "principal_investigator", "end_year", "funding_type", "funding_entity")
+
+
+def _choice(value: str | None, allowed: tuple[str, ...], label: str) -> str | None:
+    """Un valor de catálogo opcional: vacío equivale a no indicarlo."""
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    if value not in allowed:
+        raise ValueError(f"{label} is not valid.")
+    return value
 
 
 def _canonical_doi(value: str | None) -> str | None:
@@ -43,11 +66,30 @@ class ProductCreate(BaseModel):
     authors: list[str] = Field(min_length=1)
     year: int
     research_line: str
+    # Solo con research_line="Otra": la línea escrita por el profesor.
+    research_line_other: str | None = Field(default=None, max_length=255)
+    research_type: str | None = None
+    affiliation_type: str | None = None
     abstract: str | None = None
+    # Obra de relevancia
     doi: str | None = None
     venue: str | None = Field(default=None, max_length=500)
+    work_type: str | None = None
+    issn: str | None = Field(default=None, max_length=20)
+    publisher: str | None = Field(default=None, max_length=255)
+    volume: str | None = Field(default=None, max_length=20)
+    issue: str | None = Field(default=None, max_length=20)
+    pages: str | None = Field(default=None, max_length=30)
+    # Indicadores que el profesor conoce al registrar a mano; van a product_bibliometrics.
+    sjr_quartile: str | None = None
+    citations: int | None = Field(default=None, ge=0)
+    # Proyecto
     project_code: str | None = Field(default=None, max_length=64)
     project_status: str | None = None
+    principal_investigator: str | None = Field(default=None, max_length=255)
+    end_year: int | None = None
+    funding_type: str | None = None
+    funding_entity: str | None = Field(default=None, max_length=255)
 
     @field_validator("title")
     @classmethod
@@ -75,7 +117,7 @@ class ProductCreate(BaseModel):
     @field_validator("research_line")
     @classmethod
     def research_line_in_catalog(cls, value: str) -> str:
-        if value not in RESEARCH_LINES:
+        if value not in RESEARCH_LINES and value != OTHER_RESEARCH_LINE:
             raise ValueError("Research line is not valid.")
         return value
 
@@ -84,10 +126,56 @@ class ProductCreate(BaseModel):
     def doi_in_canonical_form(cls, value: str | None) -> str | None:
         return _canonical_doi(value)
 
-    @field_validator("abstract", "venue", "project_code")
+    @field_validator(
+        "abstract", "venue", "project_code", "research_line_other", "issn", "publisher", "volume", "issue",
+        "pages", "principal_investigator", "funding_entity",
+    )
     @classmethod
     def empty_as_none(cls, value: str | None) -> str | None:
         return value.strip() or None if value is not None else None
+
+    @field_validator("research_type")
+    @classmethod
+    def research_type_in_catalog(cls, value: str | None) -> str | None:
+        return _choice(value, RESEARCH_TYPES, "Research type")
+
+    @field_validator("affiliation_type")
+    @classmethod
+    def affiliation_type_in_catalog(cls, value: str | None) -> str | None:
+        return _choice(value, AFFILIATION_TYPES, "Affiliation type")
+
+    @field_validator("work_type")
+    @classmethod
+    def work_type_in_catalog(cls, value: str | None) -> str | None:
+        return _choice(value, WORK_TYPES, "Work type")
+
+    @field_validator("funding_type")
+    @classmethod
+    def funding_type_in_catalog(cls, value: str | None) -> str | None:
+        return _choice(value, FUNDING_TYPES, "Funding type")
+
+    @field_validator("sjr_quartile")
+    @classmethod
+    def quartile_in_catalog(cls, value: str | None) -> str | None:
+        return _choice(value, QUARTILES, "SJR quartile")
+
+    @field_validator("end_year")
+    @classmethod
+    def end_year_in_range(cls, value: int | None) -> int | None:
+        if value is not None and not MIN_YEAR <= value <= date.today().year + MAX_PROJECT_YEARS_AHEAD:
+            raise ValueError(f"End year must be between {MIN_YEAR} and {date.today().year + MAX_PROJECT_YEARS_AHEAD}.")
+        return value
+
+    @model_validator(mode="after")
+    def other_research_line(self) -> "ProductCreate":
+        """«Otra»: se guarda la línea escrita. Si coincide con una oficial, se usa la oficial."""
+        if self.research_line == OTHER_RESEARCH_LINE:
+            if not self.research_line_other:
+                raise ValueError("Write the research line when choosing 'Otra'.")
+            official = {line.casefold(): line for line in RESEARCH_LINES}
+            self.research_line = official.get(self.research_line_other.casefold(), self.research_line_other)
+        self.research_line_other = None
+        return self
 
     @model_validator(mode="after")
     def fields_match_type(self) -> "ProductCreate":
@@ -96,14 +184,21 @@ class ProductCreate(BaseModel):
                 raise ValueError("Project code is required for projects.")
             if self.project_status not in PROJECT_STATUSES:
                 raise ValueError("Invalid project status.")
+            if self.end_year is not None and self.end_year < self.year:
+                raise ValueError("End year cannot be before the start year.")
             # RU-03 (T-HU07-02): misma forma que usa la verificación de existencia
             self.project_code = normalize_project_code(self.project_code)
-            self.doi = None
-            self.venue = None
+            for name in PUBLICATION_ONLY_FIELDS:
+                setattr(self, name, None)
         else:
             self.project_code = None
-            self.project_status = None
+            for name in PROJECT_ONLY_FIELDS:
+                setattr(self, name, None)
         return self
+
+    def product_columns(self) -> dict:
+        """Lo que va a la tabla `products` (los indicadores van a `product_bibliometrics`)."""
+        return self.model_dump(exclude={"research_line_other", "sjr_quartile", "citations"})
 
 
 class OrcidItemImport(BaseModel):
@@ -167,12 +262,24 @@ class ProductResponse(BaseModel):
     authors: list[str]
     year: int
     research_line: str
+    research_type: str | None = None
+    affiliation_type: str | None = None
     abstract: str | None = None
     doi: str | None = None
     venue: str | None = None
+    work_type: str | None = None
+    issn: str | None = None
+    publisher: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    pages: str | None = None
     project_code: str | None = None
     project_status: str | None = None
-    
+    principal_investigator: str | None = None
+    end_year: int | None = None
+    funding_type: str | None = None
+    funding_entity: str | None = None
+
     # Nuevos campos de trazabilidad (HU12)
     source: str
     external_id: str | None = None

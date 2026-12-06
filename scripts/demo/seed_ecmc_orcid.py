@@ -32,6 +32,24 @@ Decisiones (todas «propuesta a validar con el cliente»):
 - Volver a correr la carga completa lo que falte en registros ya existentes (departamento
   vacío, tipo vacío) sin duplicar perfiles, productos ni indicadores.
 
+Base consolidada (corte 26/11/2026, pedido del cliente):
+- Volcado `scripts/demo/data/base_datos_emcc_yachay_consolidado_26-11-2026.sql`, generado desde
+  el Excel consolidado: 50 docentes de Matemáticas, Computación y Desarrollo Humano y 1157
+  filas de obras formales. Por defecto se cargan los tres departamentos.
+- Se crea el perfil de TODOS los docentes del volcado, también de los que no tienen obras, para
+  que la plataforma tenga a los 50 y no solo a quienes publicaron.
+- Los docentes sin ORCID traen un identificador provisional `ECMC-Dxx`: se usa para el usuario
+  técnico, pero no se guarda en `users.orcid`, que solo admite un ORCID real.
+- Cada obra lleva su subtipo de obra de relevancia (`products.work_type`, migración 0008):
+  journal-article → articulo, review → articulo_revision, book-chapter → capitulo_libro,
+  proceedings-article → proceedings, book → libro, editorial → editorial. El tipo original de
+  Crossref/OpenAlex sigue en `product_bibliometrics.contribution_type`.
+- `products.affiliation_type` sale de «Afiliado Yachay»: Sí → solo_yachay, o yachay_y_otra si
+  entre las afiliaciones del docente aparece otra institución; No → otra_institucion;
+  No verificable → no_verificable.
+- También se guardan ISSN, editorial, volumen, número y páginas. El tipo de investigación no
+  viene en el volcado: queda vacío.
+
 Uso (desde la raíz del repo, con la BD migrada: `alembic upgrade head`):
     python -m scripts.demo.seed_ecmc_orcid --sql RUTA.sql --dry-run
     python -m scripts.demo.seed_ecmc_orcid --sql RUTA.sql
@@ -41,6 +59,7 @@ Uso (desde la raíz del repo, con la BD migrada: `alembic upgrade head`):
 from __future__ import annotations
 
 import argparse
+import html
 import re
 import sqlite3
 import sys
@@ -50,7 +69,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_DEPARTMENTS = ("Matemáticas", "Computación")
+DEFAULT_DEPARTMENTS = ("Matemáticas", "Computación", "Desarrollo Humano")
+DEFAULT_DUMP = Path(__file__).resolve().parent / "data" / "base_datos_emcc_yachay_consolidado_26-11-2026.sql"
 SEED_USERNAME_PREFIX = "orcid-"
 SEED_EMAIL_DOMAIN = "@orcid-import.invalid"
 SCHOOL = "ECMC"
@@ -228,6 +248,38 @@ _COLLABORATION = {
 }
 _OPEN_ACCESS = {"True": True, "False": False}
 
+# Subtipo de obra de relevancia (products.work_type) según el tipo de Crossref/OpenAlex.
+WORK_TYPE_BY_SOURCE = {
+    "journal-article": "articulo",
+    "article": "articulo",
+    "review": "articulo_revision",
+    "book-chapter": "capitulo_libro",
+    "proceedings-article": "proceedings",
+    "conference-paper": "proceedings",
+    "book": "libro",
+    "monograph": "libro",
+    "edited-book": "libro",
+    "editorial": "editorial",
+}
+# Segmentos de «Afiliaciones del docente» que no son otra institución.
+_NOT_AN_INSTITUTION = ("yachay", "deeparc", "orcid")
+
+
+def affiliation_type_from_row(row: dict) -> str | None:
+    """Tipo de afiliación de la obra (products.affiliation_type) a partir del volcado."""
+    yachay = _clean(row.get("Afiliado Yachay"))
+    if yachay == "No":
+        return "otra_institucion"
+    if yachay == "No verificable":
+        return "no_verificable"
+    if yachay != "Sí":
+        return None
+    # Las afiliaciones vienen separadas por «;» y con entidades HTML (&#x00ED;) que también
+    # llevan «;»: primero se decodifican y después se separan.
+    segments = [s.strip() for s in html.unescape(_clean(row.get("Afiliaciones del docente"))).split(";")]
+    other = [s for s in segments if s and not any(word in s.lower() for word in _NOT_AN_INSTITUTION)]
+    return "yachay_y_otra" if other else "solo_yachay"
+
 
 def bibliometrics_from_row(row: dict) -> dict:
     """Indicadores de una fila del volcado, listos para `product_bibliometrics`.
@@ -260,6 +312,13 @@ def bibliometrics_from_row(row: dict) -> dict:
     }
 
 
+def edition_from_row(row: dict) -> dict:
+    """Datos de la edición de la obra (columnas de `products`, migración 0008)."""
+    limits = {"issn": ("ISSN", 20), "publisher": ("Editorial", 255), "volume": ("Volumen", 20),
+              "issue": ("Número", 20), "pages": ("Páginas", 30)}
+    return {key: _clean(row.get(column))[:size] or None for key, (column, size) in limits.items()}
+
+
 def _year(value) -> int | None:
     try:
         return int(float(value))
@@ -277,7 +336,9 @@ class SeedProduct:
     research_line: str
     external_id: str
     authors: list[str] = field(default_factory=list)
-    work_type: str = ""
+    work_type: str | None = None  # subtipo de obra de relevancia (WORK_TYPE_BY_SOURCE)
+    affiliation_type: str | None = None
+    edition: dict = field(default_factory=dict)  # issn, publisher, volume, issue, pages
     metrics: dict = field(default_factory=dict)
 
 
@@ -287,12 +348,14 @@ class SeedPlan:
     products: list[SeedProduct]
     skipped: Counter
     departments: dict[str, str] = field(default_factory=dict)  # orcid -> departamento
+    without_works: list[str] = field(default_factory=list)  # docentes sin obras formales
 
 
 def build_plan(dump: dict[str, list[dict]], departments: tuple[str, ...], only_yachay: bool) -> SeedPlan:
     """Filtra, consolida coautorías y deja listo lo que se va a insertar."""
     from app.utils.identifiers import normalize_doi, normalize_orcid
 
+    chosen_departments = departments
     names = {normalize_orcid(d["orcid"]): _clean(d["nombre"]) for d in dump["docentes"]}
     # El departamento sale de la ficha del docente; la fila de la obra es el respaldo.
     teacher_departments = {
@@ -352,11 +415,24 @@ def build_plan(dump: dict[str, list[dict]], departments: tuple[str, ...], only_y
             ),
             external_id=external_id,
             authors=authors,
-            work_type=_clean(first["Tipo"]),
+            work_type=WORK_TYPE_BY_SOURCE.get(_clean(first["Tipo"])),
+            affiliation_type=affiliation_type_from_row(first),
+            edition=edition_from_row(first),
             metrics=bibliometrics_from_row(first),
         ))
 
-    return SeedPlan(professors=professors, products=products, skipped=skipped, departments=departments)
+    # Los docentes sin obras formales también entran: la plataforma debe tener a todos.
+    without_works: list[str] = []
+    for teacher in dump["docentes"]:
+        orcid = normalize_orcid(teacher["orcid"])
+        department = teacher_departments.get(orcid)
+        if orcid not in professors and department in chosen_departments:
+            professors[orcid] = names[orcid]
+            departments[orcid] = department[:80]
+            without_works.append(orcid)
+
+    return SeedPlan(professors=professors, products=products, skipped=skipped, departments=departments,
+                    without_works=without_works)
 
 
 # ---------------------------------------------------------------------------
@@ -378,6 +454,7 @@ def apply_plan(db, plan: SeedPlan) -> Counter:
     from app.models.product import Product
     from app.models.product_bibliometrics import ProductBibliometrics
     from app.models.user import User
+    from app.utils.identifiers import is_valid_orcid
 
     stats: Counter = Counter()
     owner_ids: dict[str, str] = {}
@@ -386,7 +463,7 @@ def apply_plan(db, plan: SeedPlan) -> Counter:
         department = plan.departments.get(orcid)
         if user is None:
             # Si un profesor real ya registró ese ORCID, no se repite (columna única).
-            orcid_taken = db.scalar(select(User.id).where(User.orcid == orcid)) is not None
+            orcid_taken = is_valid_orcid(orcid) and db.scalar(select(User.id).where(User.orcid == orcid)) is not None
             user = User(
                 username=seed_username(orcid),
                 email=f"{orcid.lower()}{SEED_EMAIL_DOMAIN}",
@@ -394,7 +471,8 @@ def apply_plan(db, plan: SeedPlan) -> Counter:
                 role="professor",
                 is_active=False,
                 school=SCHOOL,
-                orcid=None if orcid_taken else orcid,
+                # Un identificador provisional (ECMC-Dxx) no es un ORCID: no se guarda como tal.
+                orcid=None if orcid_taken or not is_valid_orcid(orcid) else orcid,
                 department=department,
             )
             db.add(user)
@@ -416,6 +494,8 @@ def apply_plan(db, plan: SeedPlan) -> Counter:
         )
         if product is not None:
             stats["productos ya existentes (saltados)"] += 1
+            if product.owner_id in seed_owner_ids and _complete_product(product, item):
+                stats["datos de obra completados"] += 1
         else:
             product = Product(
                 owner_id=owner_id,
@@ -427,6 +507,9 @@ def apply_plan(db, plan: SeedPlan) -> Counter:
                 research_line=item.research_line,
                 doi=item.doi,
                 venue=item.venue,
+                work_type=item.work_type,
+                affiliation_type=item.affiliation_type,
+                **item.edition,
                 status="verificado",
                 source="orcid",
                 external_id=item.external_id,
@@ -452,6 +535,17 @@ def apply_plan(db, plan: SeedPlan) -> Counter:
 
     db.commit()
     return stats
+
+
+def _complete_product(product, item: SeedProduct) -> bool:
+    """Completa en una obra ya cargada los datos que una versión anterior del script no traía."""
+    values = {"work_type": item.work_type, "affiliation_type": item.affiliation_type, **item.edition}
+    changed = False
+    for name, value in values.items():
+        if value is not None and getattr(product, name) is None:
+            setattr(product, name, value)
+            changed = True
+    return changed
 
 
 def reset_seed(db) -> Counter:
@@ -486,7 +580,7 @@ def reset_seed(db) -> Counter:
 
 def print_summary(plan: SeedPlan) -> None:
     lines = Counter(p.research_line for p in plan.products)
-    print(f"Profesores con obras: {len(plan.professors)}")
+    print(f"Docentes:             {len(plan.professors)} ({len(plan.without_works)} sin obras formales)")
     print(f"Productos a cargar:   {len(plan.products)} "
           f"({sum(1 for p in plan.products if p.doi)} con DOI)")
     print("Por línea de investigación (PROVISIONAL):")
@@ -499,9 +593,10 @@ def print_summary(plan: SeedPlan) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Carga demo de la producción ECMC (no es la importación oficial).")
-    parser.add_argument("--sql", type=Path, help="Ruta del volcado base_datos_emcc_yachay_actualizada.sql")
+    parser.add_argument("--sql", type=Path, default=DEFAULT_DUMP,
+                        help="Ruta del volcado (por defecto: la base consolidada en scripts/demo/data)")
     parser.add_argument("--departamentos", default=",".join(DEFAULT_DEPARTMENTS),
-                        help="Departamentos a cargar, separados por coma (por defecto: Matemáticas,Computación)")
+                        help="Departamentos a cargar, separados por coma (por defecto: los tres de la ECMC)")
     parser.add_argument("--solo-yachay", action="store_true",
                         help="Cargar solo obras con afiliación Yachay confirmada")
     parser.add_argument("--dry-run", action="store_true", help="Mostrar el resumen sin escribir en la BD")
@@ -516,7 +611,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if not args.sql or not args.sql.is_file():
-        parser.error("indica el volcado con --sql RUTA (el archivo no existe)")
+        parser.error(f"no se encontró el volcado: {args.sql} (indícalo con --sql RUTA)")
 
     departments = tuple(d.strip() for d in args.departamentos.split(",") if d.strip())
     plan = build_plan(read_dump(args.sql), departments, args.solo_yachay)

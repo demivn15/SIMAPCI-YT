@@ -36,7 +36,7 @@ def metric_filters(
     year_from: int | None = Query(None, ge=1900, le=2100, description="Desde este año (incluido)"),
     year_to: int | None = Query(None, ge=1900, le=2100, description="Hasta este año (incluido)"),
     affiliation: Literal["all", "yachay"] = Query("all", description="«yachay»: solo afiliación Yachay confirmada"),
-    contribution_type: str | None = Query(None, max_length=40, description="Tipo según Crossref/OpenAlex"),
+    contribution_type: str | None = Query(None, max_length=40, description="Subtipo de obra (articulo, capitulo_libro…) o tipo Crossref/OpenAlex"),
     quartile: Literal["Q1", "Q2", "Q3", "Q4", "sin_cuartil"] | None = Query(None, description="Cuartil SJR"),
 ) -> MetricFilters:
     """Filtros comunes. Un periodo invertido se intercambia; un texto vacío no filtra."""

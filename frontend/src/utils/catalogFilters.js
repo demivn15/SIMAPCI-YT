@@ -9,7 +9,17 @@
  * Los nombres de los parámetros son los sugeridos para el servicio (tabla 4.4), para que la
  * URL de la página y la consulta a la API (T-HU06-03) y la descarga (HU11) usen los mismos.
  */
-import { PRODUCT_TYPES, PROJECT_STATUSES, RESEARCH_LINES } from '../constants/products';
+import {
+  AFFILIATION_TYPES,
+  FUNDING_TYPES,
+  OTHER_RESEARCH_LINE,
+  PRODUCT_TYPES,
+  PROJECT_STATUSES,
+  RESEARCH_LINES,
+  RESEARCH_TYPES,
+  WORK_TYPES,
+  optionLabel,
+} from '../constants/products';
 
 export const EMPTY_FILTERS = Object.freeze({
   q: '',
@@ -39,7 +49,8 @@ export function catalogYears(currentYear = new Date().getFullYear(), range = nul
 }
 
 const VALID_TYPES = new Set(PRODUCT_TYPES.map((option) => option.value));
-const VALID_LINES = new Set(RESEARCH_LINES);
+// «Otra» filtra las líneas escritas a mano (fuera del catálogo oficial).
+const VALID_LINES = new Set([...RESEARCH_LINES, OTHER_RESEARCH_LINE]);
 const YEAR_PATTERN = /^\d{4}$/;
 
 /**
@@ -110,7 +121,8 @@ export function activeFilterChips(filters, professors = []) {
     });
   }
   if (filters.research_line) {
-    chips.push({ id: 'research_line', label: `Línea: ${filters.research_line}`, keys: ['research_line'] });
+    const line = filters.research_line === OTHER_RESEARCH_LINE ? 'Otras líneas' : filters.research_line;
+    chips.push({ id: 'research_line', label: `Línea: ${line}`, keys: ['research_line'] });
   }
   return chips;
 }
@@ -176,6 +188,18 @@ export function productTypeLabel(type) {
 
 export function projectStatusLabel(status) {
   return PROJECT_STATUSES.find((option) => option.value === status)?.label ?? status;
+}
+
+// Campos pedidos por el cliente (migración 0008)
+export const workTypeLabel = (value) => optionLabel(WORK_TYPES, value);
+export const researchTypeLabel = (value) => optionLabel(RESEARCH_TYPES, value);
+export const affiliationLabel = (value) => optionLabel(AFFILIATION_TYPES, value);
+export const fundingLabel = (value) => optionLabel(FUNDING_TYPES, value);
+
+/** «Vol. 12, n.º 3, pp. 101-118», con lo que haya; null si la obra no trae datos de edición. */
+export function editionLabel({ volume, issue, pages } = {}) {
+  const parts = [volume && `Vol. ${volume}`, issue && `n.º ${issue}`, pages && `pp. ${pages}`].filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
 }
 
 export function resultCountLabel(total) {

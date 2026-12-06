@@ -33,7 +33,8 @@ describe('URL de los filtros (RFL-05)', () => {
 
   it('ignora valores inválidos de un enlace alterado', () => {
     const { filters: read, page } = readCatalogParams(
-      new URLSearchParams('type=libro&year_from=20x4&research_line=Otra&page=-2'),
+      // «Otra» ahora es una opción válida (líneas escritas a mano); se usa una línea inventada.
+      new URLSearchParams('type=libro&year_from=20x4&research_line=Inventada&page=-2'),
     );
     expect(read).toEqual(EMPTY_FILTERS);
     expect(page).toBe(1);

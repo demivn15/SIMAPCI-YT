@@ -8,7 +8,7 @@
  */
 import { useId, useState } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { PRODUCT_TYPES, RESEARCH_LINES } from '../../constants/products';
+import { OTHER_RESEARCH_LINE, PRODUCT_TYPES, RESEARCH_LINES } from '../../constants/products';
 import {
   activeFilterChips,
   catalogYears,
@@ -151,6 +151,7 @@ export default function CatalogFilters({ filters, professors, yearRange = null, 
                 {line}
               </option>
             ))}
+            <option value={OTHER_RESEARCH_LINE}>Otras líneas</option>
           </select>
         </div>
       </div>

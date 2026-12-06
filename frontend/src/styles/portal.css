@@ -881,8 +881,16 @@ body {
   gap: 16px;
 }
 
+/* Datos de la edición de una obra (volumen, número, páginas…) */
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
 @media (max-width: 600px) {
   .grid-2,
+  .grid-3,
   .grid-year {
     grid-template-columns: 1fr;
   }
