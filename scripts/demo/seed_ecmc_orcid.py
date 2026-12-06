@@ -23,11 +23,11 @@ Decisiones (todas «propuesta a validar con el cliente»):
 - `authors` solo lleva a los profesores de la Escuela: el volcado no trae la lista completa.
 - `research_line` es obligatoria y el volcado no la trae: se asigna una línea ECMC
   PROVISIONAL por palabras clave del título y del área SCImago.
-- Las citas, el cuartil SJR y la colaboración van a `product_bibliometrics` (migración 0005).
+- Las citas, el cuartil SJR y la colaboración van a `product_bibliometrics` (migración 0006).
   Una cita en 0 sin ID de OpenAlex se guarda como NULL (desconocida), no como 0.
 - El departamento del profesor (columna `departamento` de `docentes`, enlazada por ORCID) va a
   `users.department` y el tipo de obra (columna `Tipo`) a `product_bibliometrics.contribution_type`
-  (migración 0006). El tipo se guarda tal como viene de Crossref/OpenAlex, sin unificar
+  (migración 0007). El tipo se guarda tal como viene de Crossref/OpenAlex, sin unificar
   sinónimos («article» y «journal-article» quedan separados).
 - Volver a correr la carga completa lo que falte en registros ya existentes (departamento
   vacío, tipo vacío) sin duplicar perfiles, productos ni indicadores.

@@ -55,7 +55,7 @@ class ProductBibliometrics(Base):
     scimago_h_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Tipo de obra según Crossref/OpenAlex (journal-article, book-chapter…), tal como llega de la
-    # fuente; se usa para el filtro «tipo de contribución» (migración 0006).
+    # fuente; se usa para el filtro «tipo de contribución» (migración 0007).
     contribution_type: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
 
     # Acceso abierto y colaboración

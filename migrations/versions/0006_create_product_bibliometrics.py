@@ -4,8 +4,8 @@ HU09 y HU10 (dashboard de métricas): indicadores bibliométricos de cada produc
 `products` (citas, cuartil SJR, índice h de la revista, acceso abierto, afiliación y
 colaboración). Ver app/models/product_bibliometrics.py.
 
-Revision ID: 0005
-Revises: 0004
+Revision ID: 0006
+Revises: 0005
 Create Date: 2026-11-26
 """
 
@@ -14,8 +14,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0005"
-down_revision: Union[str, Sequence[str], None] = "0004"
+revision: str = "0006"
+down_revision: Union[str, Sequence[str], None] = "0005"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
