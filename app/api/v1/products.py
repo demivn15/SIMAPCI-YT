@@ -9,7 +9,12 @@ from typing import List, Literal
 from app.api.deps import get_current_professor, get_current_reviewer
 from app.db.session import get_db
 from app.models.user import User  # <-- Importamos User al inicio correctamente
-from app.schemas.catalog import CatalogListResponse, CatalogProfessorResponse, CatalogProductResponse
+from app.schemas.catalog import (
+    CatalogListResponse,
+    CatalogProductResponse,
+    CatalogProfessorResponse,
+    CatalogYearRangeResponse,
+)
 from app.schemas.product import (
     OrcidItemImport,
     ProductCreate,
@@ -19,6 +24,7 @@ from app.schemas.product import (
 )
 from app.services.catalog_service import (
     CatalogCriteria,
+    catalog_year_range,
     count_catalog,
     get_catalog_product,
     list_catalog,
@@ -132,6 +138,12 @@ def get_consolidated_catalog(
 def get_catalog_professors(db: Session = Depends(get_db)):
     """Opciones públicas de profesor para el filtro del catálogo (HU06)."""
     return list_catalog_professors(db)
+
+
+@router.get("/catalog/years", response_model=CatalogYearRangeResponse, status_code=status.HTTP_200_OK)
+def get_catalog_years(db: Session = Depends(get_db)):
+    """Primer y último año con producción publicada, para el filtro de periodo (HU06, D-17)."""
+    return catalog_year_range(db)
 
 
 @router.get("/catalog/{product_id}", response_model=CatalogProductResponse, status_code=status.HTTP_200_OK)

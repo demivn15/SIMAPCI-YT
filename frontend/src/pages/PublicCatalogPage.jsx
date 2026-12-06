@@ -13,6 +13,7 @@ import CatalogFilters from '../components/catalog/CatalogFilters';
 import CatalogList from '../components/catalog/CatalogList';
 import {
   CATALOG_PAGE_SIZE,
+  getCatalogYearRange,
   listCatalogProfessors,
   listPublicProducts,
 } from '../services/catalogService';
@@ -77,6 +78,12 @@ export default function PublicCatalogPage() {
     queryKey: ['catalogProfessors'],
     queryFn: listCatalogProfessors,
   });
+  // Años del periodo según la producción publicada (D-17). Si falla, se usan los de siempre.
+  const yearsQuery = useQuery({
+    queryKey: ['catalogYears'],
+    queryFn: getCatalogYearRange,
+    retry: false,
+  });
   const productsQuery = useQuery({
     queryKey: ['publicProducts', filters, page],
     queryFn: () => listPublicProducts({ filters, page }),
@@ -119,6 +126,7 @@ export default function PublicCatalogPage() {
       <CatalogFilters
         filters={filters}
         professors={professorsQuery.data ?? []}
+        yearRange={yearsQuery.data}
         onChange={applyFilters}
       />
 

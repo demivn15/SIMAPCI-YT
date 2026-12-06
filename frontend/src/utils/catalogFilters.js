@@ -22,13 +22,19 @@ export const EMPTY_FILTERS = Object.freeze({
 
 export const FILTER_KEYS = Object.keys(EMPTY_FILTERS);
 
-/** Primer año con producción registrada de la ECMC (datos importados de ORCID). */
+/** Primer año por defecto, mientras no llega el rango real del catálogo (o si falla). */
 export const FIRST_CATALOG_YEAR = 2011;
 
-/** Años disponibles en los selectores de periodo, del más reciente al más antiguo. */
-export function catalogYears(currentYear = new Date().getFullYear()) {
+/**
+ * Años disponibles en los selectores de periodo, del más reciente al más antiguo.
+ * `range` es el rango de la producción publicada (GET /products/catalog/years). Corrige D-17: la
+ * producción incluye obras anteriores a 2011, así que el periodo empieza en el primer año real.
+ */
+export function catalogYears(currentYear = new Date().getFullYear(), range = null) {
+  const first = range?.year_min ?? FIRST_CATALOG_YEAR;
+  const last = Math.max(currentYear, range?.year_max ?? currentYear);
   const years = [];
-  for (let year = currentYear; year >= FIRST_CATALOG_YEAR; year -= 1) years.push(String(year));
+  for (let year = last; year >= first; year -= 1) years.push(String(year));
   return years;
 }
 

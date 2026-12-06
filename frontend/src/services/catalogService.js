@@ -30,6 +30,12 @@ export async function listPublicProducts({
   };
 }
 
+/** Primer y último año con producción publicada, para el filtro de periodo (D-17). */
+export async function getCatalogYearRange() {
+  const { data } = await api.get('/products/catalog/years');
+  return data;
+}
+
 export async function listCatalogProfessors() {
   const { data } = await api.get('/products/catalog/professors');
   return data;
