@@ -23,7 +23,14 @@ Decisiones (todas «propuesta a validar con el cliente»):
 - `authors` solo lleva a los profesores de la Escuela: el volcado no trae la lista completa.
 - `research_line` es obligatoria y el volcado no la trae: se asigna una línea ECMC
   PROVISIONAL por palabras clave del título y del área SCImago.
-- Las citas y el cuartil SJR no tienen columna en `products` todavía: no se cargan.
+- Las citas, el cuartil SJR y la colaboración van a `product_bibliometrics` (migración 0005).
+  Una cita en 0 sin ID de OpenAlex se guarda como NULL (desconocida), no como 0.
+- El departamento del profesor (columna `departamento` de `docentes`, enlazada por ORCID) va a
+  `users.department` y el tipo de obra (columna `Tipo`) a `product_bibliometrics.contribution_type`
+  (migración 0006). El tipo se guarda tal como viene de Crossref/OpenAlex, sin unificar
+  sinónimos («article» y «journal-article» quedan separados).
+- Volver a correr la carga completa lo que falte en registros ya existentes (departamento
+  vacío, tipo vacío) sin duplicar perfiles, productos ni indicadores.
 
 Uso (desde la raíz del repo, con la BD migrada: `alembic upgrade head`):
     python -m scripts.demo.seed_ecmc_orcid --sql RUTA.sql --dry-run
@@ -40,6 +47,7 @@ import sys
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 DEFAULT_DEPARTMENTS = ("Matemáticas", "Computación")
@@ -192,6 +200,66 @@ def _clean(value) -> str:
     return str(value).strip() if value not in (None, "") else ""
 
 
+def _int(value) -> int | None:
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def _float(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _split(value) -> list[str] | None:
+    items = [part.strip() for part in _clean(value).split(";") if part.strip()]
+    return items or None
+
+
+_AFFILIATION = {"Sí": "si", "No": "no", "No verificable": "no_verificable"}
+_COLLABORATION = {
+    "Institucional": "institucional",
+    "Nacional": "nacional",
+    "Internacional": "internacional",
+    "No verificable": "no_verificable",
+}
+_OPEN_ACCESS = {"True": True, "False": False}
+
+
+def bibliometrics_from_row(row: dict) -> dict:
+    """Indicadores de una fila del volcado, listos para `product_bibliometrics`.
+
+    Citas: el volcado guarda 0 cuando no encontró la obra en OpenAlex. Sin ID de OpenAlex, un
+    0 no significa «nadie la citó», sino «no se sabe»: se guarda NULL.
+    """
+    citations = _int(row.get("Citas"))
+    has_openalex = bool(_clean(row.get("ID OpenAlex")))
+    if citations == 0 and not has_openalex:
+        citations = None
+    quartile = _clean(row.get("Cuartil SJR"))
+    retrieved = _clean(row.get("Fecha y hora de consulta"))
+    return {
+        "citations": citations,
+        "citations_openalex": _int(row.get("Citas OpenAlex")) if has_openalex else None,
+        "citations_crossref": _int(row.get("Citas Crossref")) if citations is not None else None,
+        "fwci": _float(row.get("FWCI")),
+        "sjr_quartile": quartile if quartile in ("Q1", "Q2", "Q3", "Q4") else None,
+        "sjr_score": _float(row.get("SJR Score")),
+        "scimago_h_index": _int(row.get("H-Index Revista")),
+        "is_open_access": _OPEN_ACCESS.get(_clean(row.get("Acceso abierto"))),
+        "yachay_affiliation": _AFFILIATION.get(_clean(row.get("Afiliado Yachay"))),
+        "collaboration_type": _COLLABORATION.get(_clean(row.get("Tipo de colaboración"))),
+        "institutions": _split(row.get("Instituciones participantes")),
+        "countries": _split(row.get("Países de las instituciones")),
+        "contribution_type": _clean(row.get("Tipo"))[:40] or None,
+        "data_source": _clean(row.get("Fuente de información"))[:255] or None,
+        "retrieved_at": datetime.fromisoformat(retrieved) if retrieved else None,
+    }
+
+
 def _year(value) -> int | None:
     try:
         return int(float(value))
@@ -210,6 +278,7 @@ class SeedProduct:
     external_id: str
     authors: list[str] = field(default_factory=list)
     work_type: str = ""
+    metrics: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -217,6 +286,7 @@ class SeedPlan:
     professors: dict[str, str]  # orcid -> nombre
     products: list[SeedProduct]
     skipped: Counter
+    departments: dict[str, str] = field(default_factory=dict)  # orcid -> departamento
 
 
 def build_plan(dump: dict[str, list[dict]], departments: tuple[str, ...], only_yachay: bool) -> SeedPlan:
@@ -224,6 +294,10 @@ def build_plan(dump: dict[str, list[dict]], departments: tuple[str, ...], only_y
     from app.utils.identifiers import normalize_doi, normalize_orcid
 
     names = {normalize_orcid(d["orcid"]): _clean(d["nombre"]) for d in dump["docentes"]}
+    # El departamento sale de la ficha del docente; la fila de la obra es el respaldo.
+    teacher_departments = {
+        normalize_orcid(d["orcid"]): _clean(d.get("departamento")) for d in dump["docentes"]
+    }
     skipped: Counter = Counter()
     groups: dict[str, list[dict]] = {}
 
@@ -245,6 +319,7 @@ def build_plan(dump: dict[str, list[dict]], departments: tuple[str, ...], only_y
 
     products: list[SeedProduct] = []
     professors: dict[str, str] = {}
+    departments: dict[str, str] = {}
     for rows in groups.values():
         # Dueño: el profesor que figura como primer autor; si ninguno, el primero del volcado.
         rows.sort(key=lambda r: r["Posición del docente"] != "Primero")
@@ -255,6 +330,9 @@ def build_plan(dump: dict[str, list[dict]], departments: tuple[str, ...], only_y
             orcid = normalize_orcid(row["ORCID"])
             name = names.get(orcid) or _clean(row["Investigador"])
             professors[orcid] = name
+            department = teacher_departments.get(orcid) or _clean(row["Departamento"])
+            if department:
+                departments[orcid] = department[:80]
             if name not in authors:
                 authors.append(name)
         if len(rows) > 1:
@@ -275,9 +353,10 @@ def build_plan(dump: dict[str, list[dict]], departments: tuple[str, ...], only_y
             external_id=external_id,
             authors=authors,
             work_type=_clean(first["Tipo"]),
+            metrics=bibliometrics_from_row(first),
         ))
 
-    return SeedPlan(professors=professors, products=products, skipped=skipped)
+    return SeedPlan(professors=professors, products=products, skipped=skipped, departments=departments)
 
 
 # ---------------------------------------------------------------------------
@@ -289,16 +368,22 @@ def seed_username(orcid: str) -> str:
 
 
 def apply_plan(db, plan: SeedPlan) -> Counter:
-    """Inserta perfiles técnicos y productos. Es idempotente: lo que ya existe se salta."""
+    """Inserta perfiles técnicos y productos. Es idempotente: lo que ya existe no se duplica.
+
+    Si el perfil o los indicadores ya existen pero les falta un dato que esta versión del script
+    sí sabe cargar (departamento, tipo de contribución), se completa sin tocar lo demás.
+    """
     from sqlalchemy import select
 
     from app.models.product import Product
+    from app.models.product_bibliometrics import ProductBibliometrics
     from app.models.user import User
 
     stats: Counter = Counter()
     owner_ids: dict[str, str] = {}
     for orcid, name in plan.professors.items():
         user = db.scalar(select(User).where(User.username == seed_username(orcid)))
+        department = plan.departments.get(orcid)
         if user is None:
             # Si un profesor real ya registró ese ORCID, no se repite (columna única).
             orcid_taken = db.scalar(select(User.id).where(User.orcid == orcid)) is not None
@@ -310,37 +395,60 @@ def apply_plan(db, plan: SeedPlan) -> Counter:
                 is_active=False,
                 school=SCHOOL,
                 orcid=None if orcid_taken else orcid,
+                department=department,
             )
             db.add(user)
             db.flush()
             stats["perfiles técnicos creados"] += 1
+        elif user.department is None and department:
+            user.department = department
+            stats["departamentos completados"] += 1
         owner_ids[orcid] = user.id
 
-    existing_dois = set(db.scalars(select(Product.doi).where(Product.doi.is_not(None))))
-    existing_keys = set(db.execute(select(Product.owner_id, Product.external_id)).all())
+    products_by_doi = {p.doi: p for p in db.scalars(select(Product).where(Product.doi.is_not(None)))}
+    products_by_key = {(p.owner_id, p.external_id): p for p in db.scalars(select(Product))}
+    metrics_by_product = {m.product_id: m for m in db.scalars(select(ProductBibliometrics))}
+    seed_owner_ids = set(owner_ids.values())
     for item in plan.products:
         owner_id = owner_ids[item.owner_orcid]
-        if (item.doi and item.doi in existing_dois) or (owner_id, item.external_id) in existing_keys:
+        product = (products_by_doi.get(item.doi) if item.doi else None) or products_by_key.get(
+            (owner_id, item.external_id)
+        )
+        if product is not None:
             stats["productos ya existentes (saltados)"] += 1
+        else:
+            product = Product(
+                owner_id=owner_id,
+                school=SCHOOL,
+                type="publicacion",
+                title=item.title,
+                authors=item.authors,
+                year=item.year,
+                research_line=item.research_line,
+                doi=item.doi,
+                venue=item.venue,
+                status="verificado",
+                source="orcid",
+                external_id=item.external_id,
+            )
+            db.add(product)
+            db.flush()
+            if item.doi:
+                products_by_doi[item.doi] = product
+            products_by_key[(owner_id, item.external_id)] = product
+            stats["productos creados"] += 1
+
+        # Indicadores: solo para las obras de esta carga, y una sola vez (no pisa datos más nuevos).
+        if product.owner_id not in seed_owner_ids or not item.metrics:
             continue
-        db.add(Product(
-            owner_id=owner_id,
-            school=SCHOOL,
-            type="publicacion",
-            title=item.title,
-            authors=item.authors,
-            year=item.year,
-            research_line=item.research_line,
-            doi=item.doi,
-            venue=item.venue,
-            status="verificado",
-            source="orcid",
-            external_id=item.external_id,
-        ))
-        if item.doi:
-            existing_dois.add(item.doi)
-        existing_keys.add((owner_id, item.external_id))
-        stats["productos creados"] += 1
+        existing = metrics_by_product.get(product.id)
+        if existing is None:
+            metrics_by_product[product.id] = ProductBibliometrics(product_id=product.id, **item.metrics)
+            db.add(metrics_by_product[product.id])
+            stats["indicadores bibliométricos creados"] += 1
+        elif existing.contribution_type is None and item.metrics.get("contribution_type"):
+            existing.contribution_type = item.metrics["contribution_type"]
+            stats["tipos de contribución completados"] += 1
 
     db.commit()
     return stats
@@ -352,6 +460,7 @@ def reset_seed(db) -> Counter:
 
     from app.models.notification import Notification
     from app.models.product import Product
+    from app.models.product_bibliometrics import ProductBibliometrics
     from app.models.user import User
 
     user_ids = list(db.scalars(
@@ -364,6 +473,10 @@ def reset_seed(db) -> Counter:
     if user_ids:
         stats["notificaciones borradas"] = db.execute(
             delete(Notification).where(Notification.user_id.in_(user_ids))
+        ).rowcount
+        product_ids = select(Product.id).where(Product.owner_id.in_(user_ids))
+        stats["indicadores borrados"] = db.execute(
+            delete(ProductBibliometrics).where(ProductBibliometrics.product_id.in_(product_ids))
         ).rowcount
         stats["productos borrados"] = db.execute(delete(Product).where(Product.owner_id.in_(user_ids))).rowcount
         stats["perfiles técnicos borrados"] = db.execute(delete(User).where(User.id.in_(user_ids))).rowcount

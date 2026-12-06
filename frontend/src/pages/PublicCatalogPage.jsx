@@ -9,7 +9,6 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, SearchX } from 'lucide-react';
-import PublicShell from '../components/catalog/PublicShell';
 import CatalogFilters from '../components/catalog/CatalogFilters';
 import CatalogList from '../components/catalog/CatalogList';
 import {
@@ -111,7 +110,7 @@ export default function PublicCatalogPage() {
   }, [filters, pageOutOfRange, setSearchParams, totalPages]);
 
   return (
-    <PublicShell>
+    <>
       <div className="catalog-intro">
         <h1 className="display">Producción científica</h1>
         <p>Publicaciones y proyectos de investigación verificados de la Escuela.</p>
@@ -164,6 +163,6 @@ export default function PublicCatalogPage() {
           </>
         )}
       </div>
-    </PublicShell>
+    </>
   );
 }
