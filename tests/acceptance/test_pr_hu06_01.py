@@ -212,12 +212,35 @@ def test_cp08_las_opciones_de_profesor_son_publicas_y_sin_datos_privados(catalog
     assert "@yachaytech.edu.ec" not in respuesta.text and "prof0" not in respuesta.text
 
 
+def test_cp09_el_periodo_ofrece_los_anios_de_toda_la_produccion_publicada(catalogo, db_session):
+    """CP-09 · CA16 (F-03), D-17 corregido: GET /catalog/years da el primer y el último año de la
+    producción publicada, para que el selector de periodo la abarque entera; los años de
+    productos pendientes o rechazados no cuentan."""
+    db_session.add(Product(
+        owner_id=catalogo[0].owner_id, school="ECMC", type="publicacion", title="Pendiente antigua",
+        authors=["Ana Torres"], year=1990, research_line=LINEAS[0], status="cargado", source="manual",
+    ))
+    db_session.commit()
+    publicados = [p.year for p in catalogo if p.status == "verificado"]
+
+    respuesta = TestClient(app).get(f"{CATALOG_URL}/years")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"year_min": min(publicados), "year_max": max(publicados)}
+
+
+def test_cp10_sin_produccion_publicada_el_rango_de_anios_viene_vacio(db_session):
+    """CP-10 · CA17: con el catálogo vacío, el rango de años responde 200 con ambos valores
+    vacíos (la pantalla usa entonces sus años por defecto)."""
+    assert TestClient(app).get(f"{CATALOG_URL}/years").json() == {"year_min": None, "year_max": None}
+
+
 @pytest.mark.parametrize(
     "filtros",
     [{"type": "libro"}, {"year_from": "dos mil"}, {"year_to": 0}, {"q": "x" * 121}],
     ids=["tipo-inexistente", "anio-no-numerico", "anio-cero", "texto-demasiado-largo"],
 )
-def test_cp09_un_filtro_mal_formado_se_rechaza_en_vez_de_ignorarse(catalogo, filtros):
-    """CP-09 · CA17: un filtro con un valor imposible responde 422; no se ignora en silencio
+def test_cp11_un_filtro_mal_formado_se_rechaza_en_vez_de_ignorarse(catalogo, filtros):
+    """CP-11 · CA17: un filtro con un valor imposible responde 422; no se ignora en silencio
     (eso mostraría productos que no cumplen lo que el usuario pidió)."""
     assert TestClient(app).get(CATALOG_URL, params=filtros).status_code == 422

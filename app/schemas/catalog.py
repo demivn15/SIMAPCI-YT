@@ -52,6 +52,16 @@ class CatalogListResponse(BaseModel):
     items: list[CatalogProductResponse]
 
 
+class CatalogYearRangeResponse(BaseModel):
+    """Primer y último año con producción publicada, para el selector de periodo (HU06, D-17).
+
+    Ambos valen None si el catálogo está vacío.
+    """
+
+    year_min: int | None
+    year_max: int | None
+
+
 class CatalogProfessorResponse(BaseModel):
     """Identificador y nombre público de un profesor con producción publicada."""
 

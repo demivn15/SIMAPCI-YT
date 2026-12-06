@@ -17,7 +17,7 @@ import {
   removeFilterKeys,
 } from '../../utils/catalogFilters';
 
-export default function CatalogFilters({ filters, professors, onChange }) {
+export default function CatalogFilters({ filters, professors, yearRange = null, onChange }) {
   const ids = useId();
   const panelId = `${ids}-panel`;
   const [query, setQuery] = useState(filters.q);
@@ -30,7 +30,7 @@ export default function CatalogFilters({ filters, professors, onChange }) {
     setQuery(filters.q);
   }
 
-  const years = catalogYears();
+  const years = catalogYears(undefined, yearRange);
   const chips = activeFilterChips(filters, professors);
   const activeCount = chips.length;
 

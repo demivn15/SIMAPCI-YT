@@ -161,6 +161,15 @@ def list_catalog_professors(db: Session) -> list[dict[str, str]]:
     return [{"id": row.id, "full_name": row.full_name} for row in rows]
 
 
+def catalog_year_range(db: Session) -> dict[str, int | None]:
+    """Primer y último año del catálogo publicado (D-17): el periodo de HU06 debe poder abarcar
+    toda la producción, que incluye obras de la trayectoria anterior a la Escuela."""
+    year_min, year_max = db.execute(
+        select(func.min(Product.year), func.max(Product.year)).where(Product.status == CATALOG_STATUS)
+    ).one()
+    return {"year_min": year_min, "year_max": year_max}
+
+
 def get_catalog_product(db: Session, product_id: str) -> Product | None:
     """Un producto del catálogo, o None si no existe o todavía no está verificado.
 

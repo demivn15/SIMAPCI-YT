@@ -11,7 +11,7 @@
  * los filtros que recibe a un catálogo pequeño, igual que GET /products/catalog. La parte del
  * backend está en tests/acceptance/test_pr_hu06_01.py.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
@@ -77,6 +77,8 @@ beforeEach(() => {
   vi.mocked(api.get).mockImplementation(async (ruta, { params = {} } = {}) => {
     if (ruta === '/auth/me') throw Object.assign(new Error('HTTP 401'), { response: { status: 401 } });
     if (ruta === '/products/catalog/professors') return { data: PROFESORES };
+    // La producción real de la ECMC tiene obras desde 1987 (volcado de ORCID/SCImago)
+    if (ruta === '/products/catalog/years') return { data: { year_min: 1987, year_max: 2026 } };
     if (ruta === '/products/catalog') {
       const items = filtrar(params);
       return { data: { total: items.length, items: items.slice(params.offset, params.offset + params.limit) } };
@@ -144,14 +146,16 @@ describe('PR-HU06-01 · combinación sin coincidencias (CA17, CA18)', () => {
 });
 
 describe('PR-HU06-01 · periodo de toda la producción (CA16, F-03)', () => {
-  // DEFECTO D-17 (T-HU06-05, PGPCECMC-57): los selectores de periodo empiezan en 2011
-  // (FIRST_CATALOG_YEAR en utils/catalogFilters.js), pero la producción cargada de la ECMC tiene
-  // obras desde 1987 (86 a 122 registros anteriores a 2011, según el volcado). Esos años no se
-  // pueden elegir como periodo.
-  it.fails('CP-13: el selector «Desde el año» ofrece años anteriores a 2011, como 2005', async () => {
+  // DEFECTO D-17 corregido (T-HU06-05, PGPCECMC-57): los selectores de periodo empezaban en 2011
+  // aunque la producción de la ECMC tiene obras desde 1987. Ahora toman el primer y el último año
+  // del catálogo publicado (GET /products/catalog/years).
+  it('CP-13: el periodo abarca toda la producción: «Desde el año» ofrece 2005 y 1987', async () => {
     abrir('/produccion');
     await screen.findByText('5 productos');
 
-    expect(screen.getByRole('option', { name: '2005' })).toBeInTheDocument();
+    const desde = screen.getByLabelText('Desde el año');
+    expect(await within(desde).findByRole('option', { name: '1987' })).toBeInTheDocument();
+    expect(within(desde).getByRole('option', { name: '2005' })).toBeInTheDocument();
+    expect(within(desde).queryByRole('option', { name: '1986' })).not.toBeInTheDocument();
   });
 });
