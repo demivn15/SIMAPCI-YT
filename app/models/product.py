@@ -26,6 +26,15 @@ class Product(Base):
         # columnas, en ese orden, deja que el motor resuelva filtro y orden sin recorrer ni ordenar la
         # tabla entera, para cumplir el tiempo de RNF02 a medida que el catálogo crece (RNF05).
         Index("ix_products_catalog", "status", "year", "created_at", "id"),
+        # Índices de los filtros del catálogo (T-HU06-04, PGPCECMC-56, CA18). Cada filtro por igualdad
+        # de HU06 (tipo, profesor, línea) tiene uno que empieza por (status, <filtro>) y sigue con el
+        # orden del listado, así que el motor encuentra las filas del filtro y las entrega ya
+        # ordenadas, sin recorrer el catálogo completo. El periodo usa ix_products_catalog (o el del
+        # filtro con el que se combine), porque `year` ya va a continuación. La búsqueda de texto
+        # (`q`, LIKE sobre varias columnas) no puede usar un índice B-tree.
+        Index("ix_products_catalog_type", "status", "type", "year", "created_at", "id"),
+        Index("ix_products_catalog_owner", "status", "owner_id", "year", "created_at", "id"),
+        Index("ix_products_catalog_line", "status", "research_line", "year", "created_at", "id"),
         {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"},
     )
 
