@@ -11,9 +11,11 @@ from sqlalchemy import select
 
 from app.models.product import Product
 from app.models.user import User
+from app.models.product_bibliometrics import ProductBibliometrics
 from scripts.demo.seed_ecmc_orcid import (
     LINE_EQUATIONS,
     apply_plan,
+    bibliometrics_from_row,
     build_plan,
     classify_research_line,
     read_dump,
@@ -100,12 +102,16 @@ def test_apply_is_idempotent_and_reset_removes_only_seed_data(tmp_path, db_sessi
     seed_users = db_session.scalars(select(User).where(User.username.like("orcid-%"))).all()
     assert all(not u.is_active and u.email.endswith("@orcid-import.invalid") for u in seed_users)
 
+    assert first["indicadores bibliométricos creados"] == 3
+    assert len(db_session.scalars(select(ProductBibliometrics)).all()) == 3
+
     second = apply_plan(db_session, plan)
     assert second["productos creados"] == 0
     assert second["productos ya existentes (saltados)"] == 3
 
     stats = reset_seed(db_session)
     assert stats["productos borrados"] == 3
+    assert stats["indicadores borrados"] == 3
     assert db_session.scalars(select(Product)).all() == []
     assert [u.username for u in db_session.scalars(select(User)).all()] == ["jperez"]
 
@@ -116,3 +122,65 @@ def test_research_line_prefers_title_and_respects_word_boundaries():
     assert classify_research_line("IoT sensors", "", "") == "Tecnologías de la información"
     assert classify_research_line("Statistical inference", "", "") == "Ciencia de datos"
     assert classify_research_line("Untitled", "", "") == "Por clasificar"
+
+
+def test_bibliometrics_zero_citations_without_openalex_are_unknown():
+    base = {"Cuartil SJR": "Sin cuartil", "Afiliado Yachay": "No verificable", "Acceso abierto": "",
+            "Tipo de colaboración": "Internacional", "Instituciones participantes": "Yachay; UPC",
+            "Países de las instituciones": "EC; ES", "Fecha y hora de consulta": "2026-11-10 13:08:45"}
+    unknown = bibliometrics_from_row({**base, "Citas": 0, "ID OpenAlex": ""})
+    known_zero = bibliometrics_from_row({**base, "Citas": 0, "ID OpenAlex": "https://openalex.org/W1"})
+    assert unknown["citations"] is None
+    assert known_zero["citations"] == 0
+    assert unknown["sjr_quartile"] is None and unknown["is_open_access"] is None
+    assert unknown["yachay_affiliation"] == "no_verificable"
+    assert unknown["collaboration_type"] == "internacional"
+    assert unknown["countries"] == ["EC", "ES"]
+
+
+def test_plan_carries_department_and_contribution_type(tmp_path):
+    plan = build_plan(read_dump(_write_dump(tmp_path)), ("Matemáticas", "Computación"), only_yachay=False)
+    # El departamento sale de la tabla `docentes`, enlazada por ORCID.
+    assert plan.departments == {"0000-0002-1825-0097": "Matemáticas", "0000-0001-5109-3700": "Computación"}
+    assert {p.metrics["contribution_type"] for p in plan.products} == {"journal-article"}
+
+
+def test_apply_sets_department_and_type_and_completes_existing_rows(tmp_path, db_session):
+    plan = build_plan(read_dump(_write_dump(tmp_path)), ("Matemáticas", "Computación"), only_yachay=False)
+    apply_plan(db_session, plan)
+
+    users = {u.full_name: u for u in db_session.scalars(select(User).where(User.username.like("orcid-%")))}
+    assert users["Ana Morales"].department == "Matemáticas"
+    assert users["Luis Paredes"].department == "Computación"
+    assert {m.contribution_type for m in db_session.scalars(select(ProductBibliometrics))} == {"journal-article"}
+
+    # Simula una BD cargada con la versión anterior del script: sin departamento ni tipo.
+    for user in users.values():
+        user.department = None
+    for metrics in db_session.scalars(select(ProductBibliometrics)):
+        metrics.contribution_type = None
+    db_session.commit()
+
+    stats = apply_plan(db_session, plan)
+    assert stats["departamentos completados"] == 2
+    assert stats["tipos de contribución completados"] == 3
+    assert stats["productos creados"] == 0 and stats["perfiles técnicos creados"] == 0
+    assert stats["indicadores bibliométricos creados"] == 0
+    assert len(db_session.scalars(select(Product)).all()) == 3
+    assert len(db_session.scalars(select(ProductBibliometrics)).all()) == 3
+    assert users["Ana Morales"].department == "Matemáticas"
+    assert {m.contribution_type for m in db_session.scalars(select(ProductBibliometrics))} == {"journal-article"}
+
+    # Una tercera pasada ya no tiene nada que completar.
+    third = apply_plan(db_session, plan)
+    assert third["departamentos completados"] == 0 and third["tipos de contribución completados"] == 0
+
+
+def test_apply_does_not_overwrite_an_existing_department(tmp_path, db_session):
+    plan = build_plan(read_dump(_write_dump(tmp_path)), ("Matemáticas", "Computación"), only_yachay=False)
+    apply_plan(db_session, plan)
+    ana = db_session.scalar(select(User).where(User.full_name == "Ana Morales"))
+    ana.department = "Computación"
+    db_session.commit()
+    apply_plan(db_session, plan)
+    assert ana.department == "Computación"
