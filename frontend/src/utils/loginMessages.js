@@ -14,6 +14,8 @@ export const LOGIN_ERROR_MESSAGES = {
   incompleteForm: 'Completa tu usuario y tu contraseña.',
   serviceUnavailable: 'El servicio de acceso no responde. Inténtalo de nuevo en unos minutos.',
   noConnection: 'No hay conexión con el servidor. Revisa tu conexión e inténtalo de nuevo.',
+  // Despliegue: nginx limita los intentos de inicio de sesión por dirección (429)
+  tooManyAttempts: 'Hiciste demasiados intentos seguidos. Espera un minuto e inténtalo de nuevo.',
 };
 
 /** Confirmación del registro en el primer acceso - T-HU01-06 (PGPCECMC-23), CA01. */
@@ -38,6 +40,8 @@ export function getLoginErrorMessage(error) {
       return LOGIN_ERROR_MESSAGES.emailConflict;
     case 422:
       return LOGIN_ERROR_MESSAGES.incompleteForm;
+    case 429:
+      return LOGIN_ERROR_MESSAGES.tooManyAttempts;
     default:
       // 5xx (incluye 502: el directorio institucional no entregó datos) y cualquier otro
       return LOGIN_ERROR_MESSAGES.serviceUnavailable;

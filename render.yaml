@@ -3,7 +3,7 @@ services:
     name: simapci-login-api
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt -c constraints.txt
     # Aplica las migraciones antes de levantar la API (docs/despliegue.md)
     startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
     healthCheckPath: /api/v1/health

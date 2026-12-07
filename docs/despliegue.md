@@ -4,12 +4,12 @@ Guía para alojar la página cuando TI entregue el servidor y los servicios. Tod
 describe aquí se probó de punta a punta en un entorno de prueba con MySQL 8.0, OpenLDAP y
 nginx: migraciones desde una base vacía, carga de las 1015 obras de la base consolidada, inicio
 de sesión de profesor y de decano, rechazo de un usuario sin grupo y descarga en los tres
-formatos.
+formatos. En producción se usa MySQL 8.4 LTS, porque la 8.0 terminó su soporte en abril de 2026.
 
 ## 1. Cómo queda
 
 ```
-Navegador ──HTTPS──> [proxy de la U, si lo hay] ──> web (nginx) ──/api/──> api (FastAPI) ──> MySQL 8
+Navegador ──HTTPS──> [proxy de la U, si lo hay] ──> web (nginx) ──/api/──> api (FastAPI) ──> MySQL 8.4
                                                        │                        └──────────> LDAP institucional
                                                        └── página compilada (React)            └─> Crossref, OpenAlex, ORCID
 ```
@@ -21,10 +21,17 @@ Navegador ──HTTPS──> [proxy de la U, si lo hay] ──> web (nginx) ─�
 - **Solo se publica el puerto de la página** (`WEB_PORT`, 80 por defecto). La API y MySQL quedan
   en la red interna de Docker.
 - **Las migraciones se aplican solas** al arrancar la API (`docker/entrypoint.sh`).
+- **Versiones fijas.** La imagen instala las versiones exactas de `constraints.txt`, las mismas
+  que pasaron las pruebas.
+- **Protecciones en nginx:** máximo 10 intentos de inicio de sesión por minuto y por dirección
+  (con 5 seguidos de margen; luego responde 429 y la pantalla pide esperar), y las cabeceras
+  Content-Security-Policy, HSTS (solo por HTTPS), X-Frame-Options, X-Content-Type-Options y
+  Referrer-Policy.
 
 | Archivo | Para qué |
 |---|---|
 | `Dockerfile` y `docker/entrypoint.sh` | Imagen de la API: espera a MySQL, aplica migraciones y levanta uvicorn |
+| `constraints.txt` | Versiones exactas de Python para producción |
 | `frontend/Dockerfile` y `frontend/nginx.conf` | Compila la página y la sirve con nginx (y pasa `/api/` a la API) |
 | `docker-compose.prod.yml` | Une los servicios. MySQL propio solo con `--profile db` |
 | `.env.production.example` | Todas las variables de producción, con comentarios |
@@ -43,7 +50,10 @@ Navegador ──HTTPS──> [proxy de la U, si lo hay] ──> web (nginx) ─�
 
 **Dominio y HTTPS**
 - [ ] Un nombre, por ejemplo `simapci.yachaytech.edu.ec`, que apunte al servidor.
-- [ ] El certificado. Si TI ya tiene un proxy con HTTPS, basta con que reenvíe al puerto 80 del servidor.
+- [ ] El certificado. Si TI ya tiene un proxy con HTTPS, basta con que reenvíe al puerto 80 del servidor
+  y envíe `X-Forwarded-For` y `X-Forwarded-Proto`. En ese caso, pedir la IP o red de ese proxy y
+  ponerla en `set_real_ip_from` de `frontend/nginx.conf`: si no, el límite de intentos de inicio de
+  sesión contaría a todos los usuarios como una sola dirección.
 
 **LDAP institucional**
 - [ ] URI (preferiblemente `ldaps://…:636`) y el certificado de su CA (archivo `.pem`).
@@ -53,7 +63,7 @@ Navegador ──HTTPS──> [proxy de la U, si lo hay] ──> web (nginx) ─�
 - [ ] Tipo de directorio: **Active Directory u OpenLDAP**. De eso dependen los filtros (sección 6).
 
 **Base de datos** (si TI la administra; si no, se usa la incluida con `--profile db`)
-- [ ] MySQL 8 con una base en `utf8mb4` y `utf8mb4_unicode_ci`.
+- [ ] MySQL 8.4 LTS (la 8.0 ya no recibe parches de seguridad) con una base en `utf8mb4` y `utf8mb4_unicode_ci`.
 - [ ] Un usuario con permisos `SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES` sobre esa base (las migraciones crean y modifican tablas).
 - [ ] Host, puerto y que el servidor de la página pueda llegar a él.
 
@@ -96,6 +106,8 @@ docker compose -f docker-compose.prod.yml exec api python -m scripts.demo.comple
 | Iniciar sesión con el decano | Ve la pestaña «Comparar docentes» |
 | Iniciar sesión con alguien que no es profesor | «Usuario o contraseña incorrectos» |
 | `/produccion` → Descargar en CSV, Excel y PDF | Archivo `simapci-produccion-AAAAMMDD.<ext>` |
+| Equivocar la contraseña más de 6 veces seguidas | «Hiciste demasiados intentos seguidos…» (429); al minuto se puede volver a intentar |
+| `curl -sI https://<dominio>/` | Cabeceras `Content-Security-Policy`, `Strict-Transport-Security` y `X-Frame-Options` |
 
 ## 5. HTTPS y la cookie de sesión
 
@@ -125,7 +137,16 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --bui
 
 Las migraciones nuevas se aplican solas al arrancar. Antes de actualizar, haga un respaldo.
 
-## 8. Respaldos
+## 8. Mantenimiento
+
+| Cada | Qué |
+|---|---|
+| Mes | `docker compose -f docker-compose.prod.yml build --pull` y `up -d` (parches de las imágenes base); `pip-audit -r constraints.txt` y `npm audit --omit=dev` en `frontend/`; probar un respaldo |
+| Trimestre | Actualizar dependencias: regenerar `constraints.txt` (instrucciones en el archivo) y `package-lock.json`, correr las pruebas y desplegar |
+| Año | Revisar las versiones de base: Node 22 (solo para compilar la página) termina su soporte en abril de 2027 y Python 3.13 en octubre de 2029 |
+| Antes de vencer | Renovar el certificado HTTPS y, si cambia, el de la CA del LDAP |
+
+## 9. Respaldos
 
 ```bash
 # Respaldo diario (cron del servidor), con la base incluida:
@@ -139,7 +160,7 @@ docker compose -f docker-compose.prod.yml exec -T mysql \
 
 Con la base de TI, el respaldo lo hace TI o se usa el mismo `mysqldump` contra su host.
 
-## 9. Problemas comunes
+## 10. Problemas comunes
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
@@ -149,16 +170,18 @@ Con la base de TI, el respaldo lo hace TI o se usa el mismo `mysqldump` contra s
 | `/api/v1/health` da 503 | MySQL apagado, credenciales o red | `docker compose logs api` y `DATABASE_URL` |
 | La API no arranca: «La base de datos no respondió en 60 s» | Igual que la anterior | Igual que la anterior |
 | Subir un PDF da 413 | Proxy de la U con límite menor | Pedir a TI al menos 26 MB (como `client_max_body_size`) |
+| «Hiciste demasiados intentos seguidos» a varias personas a la vez | Hay un proxy de TI delante y nginx ve una sola IP | Configurar `set_real_ip_from` con la IP del proxy (sección 2) |
+| La consola del navegador muestra «Refused to load» | La Content-Security-Policy bloquea un recurso externo nuevo | Servir el recurso desde el propio dominio o agregarlo a la CSP de `frontend/nginx.conf` |
 | El autocompletado por DOI no responde | Sin salida a Crossref/OpenAlex | Abrir la salida HTTPS de la sección 2 |
 
-## 10. Sin Docker (alternativa)
+## 11. Sin Docker (alternativa)
 
-1. Python 3.13: `pip install -r requirements.txt`, variables de `.env.production.example` en `.env`.
+1. Python 3.13: `pip install -r requirements.txt -c constraints.txt`, variables de `.env.production.example` en `.env`.
 2. `alembic upgrade head` y `uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2 --proxy-headers` como servicio de systemd.
 3. Página: `cd frontend && npm ci && VITE_API_URL=/api/v1 npm run build`, copiar `dist/` al servidor web.
 4. nginx con `frontend/nginx.conf`, cambiando `root` por la carpeta de `dist/` y `proxy_pass` por `http://127.0.0.1:8000`.
 
-## 11. En la nube (Render)
+## 12. En la nube (Render)
 
 `render.yaml` aplica las migraciones al arrancar y revisa `/api/v1/health`. En la nube, la API
 necesita un LDAP y un MySQL accesibles por internet. Además, la página tendría que quedar en el

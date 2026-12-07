@@ -7,6 +7,8 @@ Se comprueba lo que el servidor necesita para alojar la página sin sorpresas:
 - La plantilla .env.production.example trae todas las variables obligatorias de la API.
 - nginx acepta los PDF del registro (25 MB) y pasa /api/ a la API.
 - La fecha de la descarga (HU11) es la de la ECMC.
+- Ajustes de seguridad: límite de intentos de inicio de sesión, CSP y HSTS, MySQL 8.4 LTS y
+  versiones exactas de Python en producción.
 """
 
 import re
@@ -183,6 +185,60 @@ def test_el_script_de_arranque_aplica_migraciones_y_respeta_el_proxy():
     assert b"\r\n" not in script  # con CRLF no se ejecuta en Linux (ver .gitattributes)
     assert b"alembic upgrade head" in script
     assert b"--proxy-headers" in script
+
+
+# --- Ajustes de seguridad para producción ------------------------------------------------------
+
+def _nginx() -> str:
+    return (ROOT / "frontend" / "nginx.conf").read_text(encoding="utf-8")
+
+
+def test_nginx_limita_los_intentos_de_inicio_de_sesion():
+    conf = _nginx()
+
+    zona = re.search(r"limit_req_zone \$binary_remote_addr zone=login:\d+m rate=(\d+)r/m;", conf)
+    assert zona and int(zona.group(1)) <= 10
+    assert "limit_req_status 429;" in conf
+    bloque = conf.split("location = /api/v1/auth/login {", 1)[1].split("}", 1)[0]
+    assert "limit_req zone=login" in bloque and "proxy_pass http://api:8000;" in bloque
+
+
+def test_nginx_envia_csp_y_hsts_en_la_pagina():
+    conf = _nginx()
+    pagina = conf.split("location / {", 1)[1].split("}", 1)[0]
+
+    for cabeceras in (conf.split("location", 1)[0], pagina):
+        assert "Content-Security-Policy" in cabeceras
+        assert "Strict-Transport-Security $hsts always;" in cabeceras
+    csp = re.search(r'Content-Security-Policy "([^"]+)"', pagina).group(1)
+    assert "script-src 'self';" in csp and "frame-ancestors 'none'" in csp and "object-src 'none'" in csp
+    assert "unsafe-eval" not in csp
+    # HSTS solo cuando la página llegó por HTTPS
+    assert re.search(r'map \$forwarded_proto \$hsts \{\s*https\s+"max-age=\d+";\s*default\s+"";', conf)
+
+
+def test_mysql_de_produccion_es_la_version_con_soporte():
+    servicios = _servicios((ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8"))
+
+    assert "image: mysql:8.4" in servicios["mysql"]
+
+
+def _paquete(linea: str) -> str:
+    return re.split(r"[<>=!~;\s#\[]", linea.strip(), maxsplit=1)[0].lower().replace("_", "-")
+
+
+def test_produccion_instala_versiones_exactas():
+    requisitos = [linea for linea in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
+                  if linea.strip() and not linea.lstrip().startswith("#")]
+    fijadas = {}
+    for linea in (ROOT / "constraints.txt").read_text(encoding="utf-8").splitlines():
+        if linea.strip() and not linea.startswith("#"):
+            nombre, version = linea.split("==")
+            fijadas[nombre.lower().replace("_", "-")] = version
+
+    assert {_paquete(linea) for linea in requisitos} <= set(fijadas), set(map(_paquete, requisitos)) - set(fijadas)
+    assert "pip install -r requirements.txt -c constraints.txt" in (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "-c constraints.txt" in (ROOT / "render.yaml").read_text(encoding="utf-8")
 
 
 # --- Descarga (HU11) -------------------------------------------------------------------------
