@@ -1,5 +1,7 @@
 # Despliegue de la API de login
 
+> **Despliegue en el servidor de la universidad:** ver [`despliegue.md`](despliegue.md) (Docker, nginx, MySQL y LDAP institucional). Este documento queda como registro del intento en Render.
+
 ## Intento: Render (plan gratuito)
 
 `render.yaml` en la raíz define un servicio web (`uvicorn app.main:app`) con health check en `GET /`.

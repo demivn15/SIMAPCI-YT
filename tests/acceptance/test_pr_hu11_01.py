@@ -14,6 +14,7 @@ lo que devuelve GET /products/catalog con los mismos filtros.
 
 import csv
 import io
+import re
 
 import pdfplumber
 import pytest
@@ -71,6 +72,16 @@ def test_cp01_csv_coincide_con_la_vista(catalogo):
     assert len(catalogo) == 3
     assert {f["Tipo de obra"] for f in filas} == {"Artículo", "Capítulo de libro", "Proceedings (memorias de congreso)"}
     assert filas[0]["Autores"] == "Ana Morales; Luis Paredes"
+
+
+def test_cp01b_nombre_del_archivo_segun_el_contrato(catalogo):
+    """CP-01 · Contrato de HU11: «simapci-produccion-AAAAMMDD.<ext>» en filename y filename*."""
+    for fmt in ("csv", "xlsx", "pdf"):
+        disposicion = _descargar(fmt).headers["content-disposition"]
+        assert re.fullmatch(
+            rf'attachment; filename="simapci-produccion-\d{{8}}\.{fmt}"; filename\*=UTF-8\'\'simapci-produccion-\d{{8}}\.{fmt}',
+            disposicion,
+        ), disposicion
 
 
 def test_cp02_excel_coincide_con_la_vista(catalogo):

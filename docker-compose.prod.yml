@@ -1,0 +1,49 @@
+# Despliegue de SIMAPCI en un servidor con Docker. Ver docs/despliegue.md.
+#
+#   cp .env.production.example .env.production      # y completar los valores
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Servicios:
+# - web: nginx con la página compilada; pasa /api/ a la API. Es el único que publica un puerto.
+# - api: FastAPI. Al arrancar aplica las migraciones. Usa el LDAP y el MySQL de .env.production.
+# - mysql (opcional, perfil «db»): solo si la universidad no entrega una base MySQL. Se activa con
+#   «--profile db» y DATABASE_URL=mysql+pymysql://<usuario>:<clave>@mysql:3306/<base>?charset=utf8mb4
+#
+# docker-compose.yml (el de siempre) sigue siendo solo para desarrollo local.
+services:
+  api:
+    build: .
+    env_file: .env.production
+    environment:
+      TZ: America/Guayaquil
+    restart: unless-stopped
+    # Certificado de la CA del LDAP institucional (si se usa LDAP_TLS_CA_FILE=/certs/ldap-ca.pem)
+    volumes:
+      - ./certs:/certs:ro
+
+  web:
+    build:
+      context: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-80}:80"
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.0
+    profiles: ["db"]
+    env_file: .env.production
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mysql_data:

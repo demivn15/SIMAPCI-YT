@@ -7,6 +7,10 @@ Procedimiento (Jira): solicitar la descarga con un filtro sin resultados y forza
 generación.
 Resultado esperado (Jira): el sistema informa la situación y no entrega archivos vacíos o
 corruptos sin aviso.
+
+Respuestas según el contrato del equipo (docs/hu11-contrato-exportacion.md): 204 sin resultados
+(el frontend muestra su propio mensaje), 413 si se supera el tope de filas y 500 sin trazas si
+la generación falla.
 """
 
 import pytest
@@ -15,7 +19,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.models.product import Product
 from app.models.user import User
-from app.services import export_service
+from app.services import catalog_service, export_service
 
 client = TestClient(app, raise_server_exceptions=False)
 EXPORT = "/api/v1/products/catalog/export"
@@ -34,11 +38,10 @@ def catalogo(db_session):
 
 @pytest.mark.parametrize("fmt", ["csv", "xlsx", "pdf"])
 def test_cp01_sin_resultados_se_informa_y_no_hay_archivo(catalogo, fmt):
-    """CP-01 · CA33: un filtro sin coincidencias responde 404 con mensaje, no un archivo vacío."""
+    """CP-01 · CA33: un filtro sin coincidencias responde 204 (sin cuerpo), no un archivo vacío."""
     response = client.get(EXPORT, params={"format": fmt, "q": "no existe ninguna obra así"})
-    assert response.status_code == 404
-    assert response.headers["content-type"].startswith("application/json")
-    assert "no se generó ningún archivo" in response.json()["detail"]
+    assert response.status_code == 204
+    assert response.content == b""
     assert "content-disposition" not in response.headers
 
 
@@ -65,7 +68,7 @@ def test_cp03_un_archivo_vacio_tambien_es_un_error(catalogo, monkeypatch):
 
 def test_cp04_volumen_excesivo_pide_filtrar(catalogo, monkeypatch):
     """CP-04 · T-HU11-06: si la vista supera el máximo por descarga, se pide agregar filtros (413)."""
-    monkeypatch.setattr(export_service, "MAX_EXPORT_ROWS", 0)
+    monkeypatch.setattr(catalog_service, "MAX_EXPORT_ROWS", 0)
     response = client.get(EXPORT, params={"format": "xlsx"})
     assert response.status_code == 413
     assert "Agregue filtros" in response.json()["detail"]

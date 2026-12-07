@@ -1,0 +1,5 @@
+# Archivos que se ejecutan o leen dentro de contenedores Linux: siempre con saltos de línea LF,
+# aunque se clonen en Windows (con CRLF el script de arranque no se ejecuta).
+*.sh text eol=lf
+Dockerfile text eol=lf
+frontend/nginx.conf text eol=lf

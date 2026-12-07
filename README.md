@@ -416,6 +416,7 @@ npm.cmd run dev
 
 * **Prototype:** published to GitHub Pages from the `prototype` branch (its `.github/workflows/pages.yml`): <https://demivn15.github.io/SIMAPCI-YT/>.
 * **Portal API:** `render.yaml` describes a Render web service, but it is not deployed yet: it needs an LDAP directory and a MySQL database reachable from the internet. See [`docs/deployment.md`](docs/deployment.md).
+* **University server (recommended):** `docker-compose.prod.yml` runs the page (nginx) and the API behind a single domain, applies the migrations on start-up and uses the institutional LDAP and MySQL. Step-by-step guide and checklist for IT: [`docs/despliegue.md`](docs/despliegue.md).
 
 ---
 

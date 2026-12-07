@@ -205,6 +205,18 @@ def test_una_fila_lleva_los_datos_publicos_de_la_obra(db_session, catalogo):
         "principal_investigator": "",
         "end_year": "",
         "citations": 12,
+        # Columnas agregadas con el formato de proyecto (migraciones 0008 y 0010): vacías en una obra
+        "funding_type": "",
+        "funding_entity": "",
+        "start_date": "",
+        "end_date": "",
+        "research_group": "",
+        "cine_field": "",
+        "in_network": "",
+        "network_description": "",
+        "intercultural_approach": "",
+        "intercultural_description": "",
+        "members": "",
     }
 
 

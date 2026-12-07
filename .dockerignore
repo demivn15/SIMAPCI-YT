@@ -1,0 +1,17 @@
+# Lo que no entra en la imagen de la API (Dockerfile)
+.git
+.github
+.env
+.env.*
+!.env.example
+venv/
+.venv/
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+frontend/
+docs/
+tests/
+*.db
+DEMO/

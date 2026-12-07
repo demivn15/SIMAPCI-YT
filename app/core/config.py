@@ -50,6 +50,16 @@ class Settings(BaseSettings):
     # Grupo del decano (opcional): sus miembros entran con rol «dean», que además de lo del
     # profesor tiene «Comparar docentes». Sin valor, nadie entra como decano.
     LDAP_DEAN_GROUP_CN: str | None = None
+    # Certificado de la CA del directorio institucional (despliegue con ldaps://). Con un valor, el
+    # certificado del LDAP se valida; sin valor se conecta como en local con el LDAP de prueba.
+    LDAP_TLS_CA_FILE: str | None = None
+    # Filtros de búsqueda según el tipo de directorio. Los valores por defecto son los de siempre
+    # (OpenLDAP para el usuario; grupo con objectClass=group). Para Active Directory, por ejemplo:
+    #   LDAP_USER_FILTER=(sAMAccountName={username})
+    # Para OpenLDAP con grupos groupOfNames y sin memberOf:
+    #   LDAP_GROUP_FILTER=(&(objectClass=groupOfNames)(cn={group})(member={user_dn}))
+    LDAP_USER_FILTER: str = "(uid={username})"
+    LDAP_GROUP_FILTER: str = "(&(objectClass=group)(cn={group})(member={user_dn}))"
 
     COOKIE_SECURE: bool = False
 

@@ -190,6 +190,19 @@ EXPORT_COLUMNS: tuple[str, ...] = (
     "principal_investigator",
     "end_year",
     "citations",
+    # Financiamiento (migración 0008) y formulario oficial de inicio de proyectos (0010). Se agregan
+    # al final para no mover las columnas de arriba.
+    "funding_type",
+    "funding_entity",
+    "start_date",
+    "end_date",
+    "research_group",
+    "cine_field",
+    "in_network",
+    "network_description",
+    "intercultural_approach",
+    "intercultural_description",
+    "members",
 )
 
 AUTHORS_SEPARATOR = "; "
@@ -211,6 +224,11 @@ class CatalogExportTooLarge(Exception):
         super().__init__(f"La descarga supera el máximo de {limit} filas.")
 
 
+def _member_label(member: dict) -> str:
+    extra = ", ".join(value for value in (member.get("role"), member.get("institution")) if value)
+    return f"{member.get('name')} ({extra})" if extra else str(member.get("name"))
+
+
 def _export_row(product: Product, citations: int | None) -> ExportRow:
     """Una fila plana. Un dato que falta queda vacío (""), nunca 0: en particular, unas citas
     desconocidas (NULL) no son «cero citas» (regla de D-HU09-01)."""
@@ -219,6 +237,10 @@ def _export_row(product: Product, citations: int | None) -> ExportRow:
     }
     values["authors"] = AUTHORS_SEPARATOR.join(product.authors or [])
     values["citations"] = citations
+    # Fechas como AAAA-MM-DD e integrantes como «Nombre (rol, institución)», unidos como los autores.
+    for column in ("start_date", "end_date"):
+        values[column] = values[column].isoformat() if values[column] else None
+    values["members"] = AUTHORS_SEPARATOR.join(_member_label(member) for member in product.members or []) or None
     return {column: "" if values[column] is None else values[column] for column in EXPORT_COLUMNS}
 
 

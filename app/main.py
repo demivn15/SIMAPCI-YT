@@ -5,6 +5,7 @@ Description: FastAPI application entry point.
 """
 
 from app.api.v1.auth import router as auth_router
+from app.api.v1.health import router as health_router
 from app.api.v1.integrations import router as integrations_router
 from app.api.v1.metrics import router as metrics_router
 from app.api.v1.notifications import router as notifications_router
@@ -35,6 +36,8 @@ app.include_router(notifications_router, prefix="/api/v1")
 app.include_router(professor_router, prefix="/api/v1")
 app.include_router(registration_router, prefix="/api/v1")
 app.include_router(metrics_router, prefix="/api/v1")
+# Despliegue: estado de la API y de la base de datos (healthcheck del contenedor y monitoreo)
+app.include_router(health_router, prefix="/api/v1")
 
 @app.get("/")
 def health_check():

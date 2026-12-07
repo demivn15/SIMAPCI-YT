@@ -28,8 +28,11 @@ from app.schemas.product import (
     ResearchLineUpdate,
     ReviewDecisionSchema,
 )
+from app.services import catalog_service
 from app.services.catalog_service import (
     CatalogCriteria,
+    CatalogExportTooLarge,
+    catalog_export_rows,
     catalog_year_range,
     count_catalog,
     get_catalog_product,
@@ -205,44 +208,43 @@ def _export_context(db: Session, filters: CatalogCriteria, when: datetime) -> ex
     return export_service.ExportContext(title=title, filters=lines, generated_at=when)
 
 
-@router.get("/catalog/export", status_code=status.HTTP_200_OK)
+@router.get(
+    "/catalog/export",
+    status_code=status.HTTP_200_OK,
+    responses={204: {"description": "Ningún producto coincide con los filtros"}, 413: {"description": "Demasiadas filas"}},
+)
 def export_filtered_catalog(
     format: Literal["csv", "xlsx", "pdf"] = Query(..., description="Formato del archivo: csv, xlsx o pdf"),
-    q: str | None = Query(default=None, max_length=120),
-    type: Literal["publicacion", "proyecto"] | None = Query(default=None),
-    owner_id: str | None = Query(default=None, max_length=36),
-    year_from: int | None = Query(default=None, ge=1, le=9999),
-    year_to: int | None = Query(default=None, ge=1, le=9999),
-    research_line: str | None = Query(default=None, max_length=255),
+    q: CatalogQ = None,
+    type: CatalogType = None,
+    owner_id: CatalogOwnerId = None,
+    year_from: CatalogYear = None,
+    year_to: CatalogYear = None,
+    research_line: CatalogResearchLine = None,
     db: Session = Depends(get_db),
 ):
     """
     Descarga de la vista filtrada del catálogo en CSV, Excel o PDF - HU11 (CA31, CA32, CA33).
 
-    Usa los mismos filtros que GET /catalog (HU06), así que el archivo trae exactamente los
-    productos de la vista. 404 si no hay resultados, 413 si son demasiados y 500 con un mensaje
-    claro si la generación falla: nunca se entrega un archivo vacío o a medias.
+    Sigue docs/hu11-contrato-exportacion.md: mismos filtros y validaciones que GET /catalog (tipos
+    compartidos y `catalog_criteria`), filas de `catalog_export_rows` (todas las páginas, mismo
+    orden). 204 si no hay resultados, 413 si superan el tope de filas y 500 sin trazas si la
+    generación falla: nunca se entrega un archivo vacío o a medias.
     """
-    filters = CatalogCriteria(
-        q=q, product_type=type, owner_id=owner_id, year_from=year_from, year_to=year_to, research_line=research_line,
-    )
-    total = count_catalog(db, filters)
-    if total == 0:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No hay productos que coincidan con los filtros; no se generó ningún archivo.",
-        )
-    if total > export_service.MAX_EXPORT_ROWS:
-        raise HTTPException(
-            status_code=413,  # contenido demasiado grande (CA33, T-HU11-06)
-            detail=f"La vista tiene {total} productos y el máximo por descarga es "
-                   f"{export_service.MAX_EXPORT_ROWS}. Agregue filtros para reducirla.",
-        )
-
-    when = datetime.now()
-    products = list_catalog(db, limit=total, offset=0, filters=filters)
+    filters = catalog_criteria(q, type, owner_id, year_from, year_to, research_line)
     try:
-        content = export_service.generate(format, products, _export_context(db, filters, when))
+        rows = catalog_export_rows(db, filters, max_rows=catalog_service.MAX_EXPORT_ROWS)
+    except CatalogExportTooLarge as exc:  # T-HU11-06
+        raise HTTPException(
+            status_code=413,  # contenido demasiado grande
+            detail=f"La descarga supera el máximo de {exc.limit} filas. Agregue filtros para reducirla.",
+        ) from exc
+    if not rows:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    when = export_service.now()
+    try:
+        content = export_service.generate(format, rows, _export_context(db, filters, when))
     except Exception:
         logger.exception("No se pudo generar la descarga en %s", format)
         raise HTTPException(
@@ -250,10 +252,11 @@ def export_filtered_catalog(
             detail="No se pudo generar el archivo. Inténtelo de nuevo en unos minutos.",
         )
     media_type, _ = export_service.FORMATS[format]
+    name = export_service.filename(format, when)
     return Response(
         content=content,
         media_type=media_type,
-        headers={"Content-Disposition": f'attachment; filename="{export_service.filename(format, when)}"'},
+        headers={"Content-Disposition": f"attachment; filename=\"{name}\"; filename*=UTF-8''{name}"},
     )
 
 
