@@ -37,6 +37,24 @@
 }
 
 /* ---------- Estructura ---------- */
+/* Inicio: indicadores principales justo debajo del título */
+.metrics-headline {
+  margin-top: 24px;
+}
+
+/* Inicio: nota de fuente y fecha de corte al final de la página */
+.metrics-source-note {
+  margin-top: 56px;
+}
+
+.metrics-source-note .catalog-sample-note {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--school-accent);
+  font-size: 15px;
+  color: var(--muted);
+}
+
 .metrics-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

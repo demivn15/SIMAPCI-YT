@@ -3,6 +3,9 @@
  * Lee los agregados de /api/v1/metrics/*, calculados sobre el catálogo verificado, con los
  * filtros comunes del análisis (en la URL). La red de coautoría y la tabla completa por profesor
  * viven en las pestañas Colaboraciones y Docentes; aquí va el resumen por profesor (T-HU09-05).
+ *
+ * Orden de la página: el título con los indicadores principales justo debajo, luego los filtros
+ * y el resto de gráficos; la nota de fuente y fecha de corte va al final.
  */
 import { useQueries } from '@tanstack/react-query';
 import AnalysisFilters from '../components/analysis/AnalysisFilters';
@@ -36,14 +39,20 @@ export default function PublicMetricsPage() {
   const all = [overview, timeline, collaboration, professors];
   const isLoading = all.some((query) => query.isPending);
   const failed = all.filter((query) => query.isError);
+  const ready = !isLoading && failed.length === 0;
 
   return (
     <>
       <header className="catalog-intro metrics-intro">
         <h1 className="display">La Escuela en cifras</h1>
-        <p>Lo que publican los profesores de la Escuela, cómo evoluciona y con quién colaboran.</p>
-        <SourceNote overview={overview.data} />
       </header>
+
+      {/* Los indicadores principales, justo debajo del título */}
+      {ready && (
+        <div className="metrics-headline">
+          <IndicatorStrip overview={overview.data} />
+        </div>
+      )}
 
       <AnalysisFilters filters={filters} options={options} onChange={setFilters} onReset={resetFilters} />
 
@@ -53,9 +62,8 @@ export default function PublicMetricsPage() {
         <ErrorState queries={failed}>No se pudieron cargar las métricas. Revise su conexión e inténtelo de nuevo.</ErrorState>
       )}
 
-      {!isLoading && failed.length === 0 && (
+      {ready && (
         <div className="metrics-body">
-          <IndicatorStrip overview={overview.data} />
           <ProfessorsSummary professors={professors.data} />
           <TimelineChart timeline={timeline.data} />
           <div className="metrics-columns">
@@ -70,6 +78,13 @@ export default function PublicMetricsPage() {
             />
           </div>
         </div>
+      )}
+
+      {/* Fuente de los datos y fecha de corte, al final de la página */}
+      {ready && (
+        <footer className="metrics-source-note">
+          <SourceNote overview={overview.data} />
+        </footer>
       )}
     </>
   );
