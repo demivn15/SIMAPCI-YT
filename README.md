@@ -300,6 +300,7 @@ The QA suite turns each Jira test case into an automated test and runs the team'
 | PGPCECMC-123 | PR-HU12-03 · Review without permission and manual entry of an imported DOI | `tests/acceptance/test_pr_hu12_03.py` |
 | PGPCECMC-31 | T-HU02-07 · Authentication, authorization and response time | `tests/performance/test_t_hu02_07_tiempos.py` |
 | PGPCECMC-50 | T-HU05-04 · Pagination and read-query optimization of the consolidated catalogue (composite index and response times under load) | `tests/performance/test_t_hu05_04_tiempos.py` |
+| PGPCECMC-80 | T-HU10-04 · The school total stays consistent with its timeline and quartile breakdown when new products are registered, verified or rejected (and under period filters) | `tests/acceptance/test_t_hu10_04_consistencia_total.py` |
 | PGPCECMC-23 / 24 | T-HU01-06 / 07 · Registration confirmation and result messages | `frontend/src/pages/LoginPage.test.jsx` |
 
 Tests marked `xfail(strict=True)` (pytest) or `it.fails` (Vitest) document a known defect and name the Jira task it belongs to. They do not break CI; when the fix lands, the test reports an unexpected pass and the marker must be removed (`it.fails` becomes `it`). Response times use a provisional threshold of p95 ≤ 500 ms (`RNF02_P95_MS`) until RNF02 defines one.
