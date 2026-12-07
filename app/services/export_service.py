@@ -42,9 +42,10 @@ WORK_TYPE_LABELS = {
     "articulo": "Artículo", "articulo_revision": "Artículo de revisión", "capitulo_libro": "Capítulo de libro",
     "proceedings": "Proceedings (memorias de congreso)", "libro": "Libro", "editorial": "Editorial",
 }
+# Lista oficial del formulario de proyectos de la Dirección de Investigación (migración 0010)
 RESEARCH_TYPE_LABELS = {
-    "teorica": "Teórica", "empirica": "Empírica", "revision_sistematica": "Revisión sistemática",
-    "desarrollo_tecnologico": "Desarrollo tecnológico", "estudio_caso": "Estudio de caso", "mixta": "Mixta",
+    "aplicada": "Aplicada", "basica": "Básica", "desarrollo_experimental": "Desarrollo experimental",
+    "innovacion_tecnologica": "Innovación tecnológica", "formativa": "Formativa",
 }
 AFFILIATION_LABELS = {
     "solo_yachay": "Solo Yachay Tech", "yachay_y_otra": "Yachay Tech y otra institución",
@@ -60,6 +61,22 @@ SOURCE_LABELS = {"manual": "Registro del profesor", "orcid": "Importado (ORCID /
 
 def _label(labels: dict[str, str], value: str | None) -> str:
     return labels.get(value, value) if value else ""
+
+
+def _yes_no(flag: bool | None, detail: str | None) -> str:
+    """Red o enfoque intercultural del proyecto: «Sí: <detalle>», «No» o vacío."""
+    if flag is True:
+        return f"Sí: {detail}" if detail else "Sí"
+    return "No" if flag is False else ""
+
+
+def _members(product: Product) -> str:
+    """Integrantes del proyecto: «Nombre (rol, institución)», separados por punto y coma."""
+    people = []
+    for member in product.members or []:
+        extra = ", ".join(x for x in (member.get("role"), member.get("institution")) if x)
+        people.append(f"{member.get('name')} ({extra})" if extra else str(member.get("name")))
+    return "; ".join(people)
 
 
 # Columnas del archivo: encabezado y cómo se obtiene el valor de cada producto (CA32).
@@ -81,8 +98,15 @@ COLUMNS: list[tuple[str, Callable[[Product], object]]] = [
     ("DOI", lambda p: p.doi or ""),
     ("Código de proyecto", lambda p: p.project_code or ""),
     ("Estado del proyecto", lambda p: _label(PROJECT_STATUS_LABELS, p.project_status)),
-    ("Investigador principal", lambda p: p.principal_investigator or ""),
-    ("Fin previsto", lambda p: p.end_year or ""),
+    ("Director del proyecto", lambda p: p.principal_investigator or ""),
+    # Formulario oficial de inicio de proyectos (migración 0010)
+    ("Fecha de inicio", lambda p: p.start_date.isoformat() if p.start_date else ""),
+    ("Fin previsto", lambda p: p.end_date.isoformat() if p.end_date else (p.end_year or "")),
+    ("Grupo de investigación", lambda p: p.research_group or ""),
+    ("Campo detallado (CINE)", lambda p: p.cine_field or ""),
+    ("Asociado a una red", lambda p: _yes_no(p.in_network, p.network_description)),
+    ("Enfoque intercultural", lambda p: _yes_no(p.intercultural_approach, p.intercultural_description)),
+    ("Integrantes", _members),
     ("Financiamiento", lambda p: _label(FUNDING_LABELS, p.funding_type)),
     ("Entidad financiadora", lambda p: p.funding_entity or ""),
     ("Fuente", lambda p: _label(SOURCE_LABELS, p.source)),
@@ -175,8 +199,11 @@ def _entry_meta(product: Product) -> str:
             "Proyecto de investigación",
             f"Código {product.project_code}" if product.project_code else "",
             _label(PROJECT_STATUS_LABELS, product.project_status),
-            f"Investigador principal: {product.principal_investigator}" if product.principal_investigator else "",
-            f"Fin previsto: {product.end_year}" if product.end_year else "",
+            f"Director: {product.principal_investigator}" if product.principal_investigator else "",
+            (f"Del {product.start_date.isoformat()} al {product.end_date.isoformat()}"
+             if product.start_date and product.end_date
+             else f"Fin previsto: {product.end_year}" if product.end_year else ""),
+            product.research_group or "",
             _label(FUNDING_LABELS, product.funding_type),
             product.funding_entity or "",
         ]
