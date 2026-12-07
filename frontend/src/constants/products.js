@@ -44,13 +44,13 @@ export const WORK_TYPES = [
   { value: 'editorial', label: 'Editorial' },
 ];
 
+// Lista oficial del formulario de proyectos de la Dirección de Investigación (migración 0010)
 export const RESEARCH_TYPES = [
-  { value: 'teorica', label: 'Teórica' },
-  { value: 'empirica', label: 'Empírica' },
-  { value: 'revision_sistematica', label: 'Revisión sistemática' },
-  { value: 'desarrollo_tecnologico', label: 'Desarrollo tecnológico' },
-  { value: 'estudio_caso', label: 'Estudio de caso' },
-  { value: 'mixta', label: 'Mixta' },
+  { value: 'aplicada', label: 'Aplicada' },
+  { value: 'basica', label: 'Básica' },
+  { value: 'desarrollo_experimental', label: 'Desarrollo experimental' },
+  { value: 'innovacion_tecnologica', label: 'Innovación tecnológica' },
+  { value: 'formativa', label: 'Formativa' },
 ];
 
 export const AFFILIATION_TYPES = [

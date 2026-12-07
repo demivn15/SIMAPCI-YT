@@ -15,9 +15,11 @@ import {
   editionLabel,
   fundingLabel,
   productTypeLabel,
+  projectPeriodLabel,
   projectStatusLabel,
   researchTypeLabel,
   workTypeLabel,
+  yesNoDetailLabel,
 } from '../utils/catalogFilters';
 
 function Field({ label, children }) {
@@ -117,8 +119,16 @@ export default function PublicProductPage() {
               <Field label="Estado del proyecto">
                 {product.project_status ? projectStatusLabel(product.project_status) : null}
               </Field>
-              <Field label="Investigador principal">{product.principal_investigator}</Field>
-              <Field label="Fin previsto">{product.end_year}</Field>
+              <Field label="Director del proyecto">{product.principal_investigator}</Field>
+              {/* Formulario oficial de inicio de proyectos (migración 0010) */}
+              <Field label="Periodo de ejecución">{projectPeriodLabel(product)}</Field>
+              {!product.end_date && <Field label="Fin previsto">{product.end_year}</Field>}
+              <Field label="Grupo de investigación">{product.research_group}</Field>
+              <Field label="Campo detallado (CINE)">{product.cine_field}</Field>
+              <Field label="Asociado a una red">{yesNoDetailLabel(product.in_network, product.network_description)}</Field>
+              <Field label="Enfoque intercultural">
+                {yesNoDetailLabel(product.intercultural_approach, product.intercultural_description)}
+              </Field>
               <Field label="Financiamiento">
                 {product.funding_type
                   ? [fundingLabel(product.funding_type), product.funding_entity].filter(Boolean).join(' · ')
@@ -142,6 +152,17 @@ export default function PublicProductPage() {
                 ) : null}
               </Field>
             </>
+          )}
+          {isProject && product.members?.length > 0 && (
+            <Field label="Integrantes del proyecto">
+              <ul className="product-members">
+                {product.members.map((member, index) => (
+                  <li key={`${member.name}-${index}`}>
+                    {[member.name, member.role, member.institution].filter(Boolean).join(' · ')}
+                  </li>
+                ))}
+              </ul>
+            </Field>
           )}
           <Field label="Profesor responsable">{product.owner?.full_name}</Field>
           <Field label="Fuente">{product.source === 'orcid' ? 'Importado desde ORCID' : 'Registro del profesor'}</Field>

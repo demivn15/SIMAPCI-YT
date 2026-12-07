@@ -1,7 +1,8 @@
 /**
  * Detalle público y catálogo con los campos pedidos por el cliente (migración 0008): subtipo de
  * obra de relevancia, edición, tipo de investigación, afiliación, formato de proyecto y el
- * filtro «Otras líneas».
+ * filtro «Otras líneas». El proyecto muestra los datos del formulario oficial de inicio de
+ * proyectos (migración 0010).
  */
 import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ const OBRA = {
   authors: ['María García'],
   year: 2025,
   research_line: 'Bioinformática',
-  research_type: 'empirica',
+  research_type: 'aplicada',
   affiliation_type: 'yachay_y_otra',
   venue: 'Advances in Computing for Agriculture',
   publisher: 'Springer',
@@ -46,6 +47,19 @@ const PROYECTO = {
   end_year: 2026,
   funding_type: 'externo',
   funding_entity: 'SENESCYT',
+  // Formulario oficial de inicio de proyectos (migración 0010)
+  research_group: 'Data Science and Analytics – DataScienceYT',
+  in_network: true,
+  network_description: 'Red CEDIA',
+  intercultural_approach: false,
+  intercultural_description: null,
+  cine_field: 'Ciencias computacionales',
+  start_date: '2024-01-01',
+  end_date: '2025-12-31',
+  members: [
+    { name: 'Luis Torres', role: 'Director', institution: 'Yachay Tech' },
+    { name: 'Ana Morales', role: 'Colaborador externo', institution: null },
+  ],
   source: 'manual',
 };
 
@@ -72,7 +86,7 @@ describe('Detalle público', () => {
     expect(valor('Tipo de obra')).toHaveTextContent('Capítulo de libro');
     expect(valor('Casa editorial')).toHaveTextContent('Springer');
     expect(valor('Edición')).toHaveTextContent('Vol. 12, n.º 3, pp. 101-118');
-    expect(valor('Tipo de investigación')).toHaveTextContent('Empírica');
+    expect(valor('Tipo de investigación')).toHaveTextContent('Aplicada');
     expect(valor('Tipo de afiliación')).toHaveTextContent('Yachay Tech y otra institución');
     expect(valor('Línea de investigación')).toHaveTextContent('Bioinformática');
   });
@@ -81,10 +95,33 @@ describe('Detalle público', () => {
     detalle(PROYECTO);
 
     expect(await screen.findByText('Proyecto de investigación')).toBeInTheDocument();
-    expect(valor('Investigador principal')).toHaveTextContent('Luis Torres');
-    expect(valor('Fin previsto')).toHaveTextContent('2026');
+    expect(valor('Director del proyecto')).toHaveTextContent('Luis Torres');
+    expect(valor('Periodo de ejecución')).toHaveTextContent('1 de enero de 2024 – 31 de diciembre de 2025 (24 meses)');
+    expect(valor('Grupo de investigación')).toHaveTextContent('Data Science and Analytics – DataScienceYT');
+    expect(valor('Campo detallado (CINE)')).toHaveTextContent('Ciencias computacionales');
+    expect(valor('Asociado a una red')).toHaveTextContent('Sí: Red CEDIA');
+    expect(valor('Enfoque intercultural')).toHaveTextContent('No');
     expect(valor('Financiamiento')).toHaveTextContent('Externo · SENESCYT');
+    const integrantes = within(valor('Integrantes del proyecto')).getAllByRole('listitem');
+    expect(integrantes.map((item) => item.textContent)).toEqual([
+      'Luis Torres · Director · Yachay Tech',
+      'Ana Morales · Colaborador externo',
+    ]);
+    // Con fecha de fin, el año de fin no se repite.
+    expect(screen.queryByText('Fin previsto')).not.toBeInTheDocument();
     expect(screen.queryByText('Tipo de obra')).not.toBeInTheDocument();
+  });
+
+  it('un proyecto registrado antes del formulario muestra lo que tiene', async () => {
+    const anterior = { ...PROYECTO, start_date: null, end_date: null, members: null, in_network: null,
+                       research_group: null, cine_field: null, intercultural_approach: null };
+    detalle(anterior);
+
+    expect(await screen.findByText('Proyecto de investigación')).toBeInTheDocument();
+    expect(valor('Fin previsto')).toHaveTextContent('2026');
+    for (const etiqueta of ['Periodo de ejecución', 'Grupo de investigación', 'Asociado a una red', 'Integrantes del proyecto']) {
+      expect(screen.queryByText(etiqueta)).not.toBeInTheDocument();
+    }
   });
 });
 

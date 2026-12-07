@@ -20,6 +20,7 @@ import {
   WORK_TYPES,
   optionLabel,
 } from '../constants/products';
+import { durationMonths } from '../constants/projectFormat';
 
 export const EMPTY_FILTERS = Object.freeze({
   q: '',
@@ -200,6 +201,27 @@ export const fundingLabel = (value) => optionLabel(FUNDING_TYPES, value);
 export function editionLabel({ volume, issue, pages } = {}) {
   const parts = [volume && `Vol. ${volume}`, issue && `n.º ${issue}`, pages && `pp. ${pages}`].filter(Boolean);
   return parts.length ? parts.join(', ') : null;
+}
+
+const DATE_FORMAT = new Intl.DateTimeFormat('es-EC', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const formatDate = (value) => DATE_FORMAT.format(new Date(`${value}T00:00:00Z`));
+
+/** Periodo de ejecución de un proyecto con su duración; null si no tiene fechas. */
+export function projectPeriodLabel({ start_date: start, end_date: end } = {}) {
+  if (start && end) {
+    const months = durationMonths(start, end);
+    return `${formatDate(start)} – ${formatDate(end)} (${months} ${months === 1 ? 'mes' : 'meses'})`;
+  }
+  if (start) return `Desde el ${formatDate(start)}`;
+  if (end) return `Hasta el ${formatDate(end)}`;
+  return null;
+}
+
+/** «Sí: <descripción>» / «No» / null (sin especificar), para la red y el enfoque intercultural. */
+export function yesNoDetailLabel(flag, detail) {
+  if (flag === true) return detail ? `Sí: ${detail}` : 'Sí';
+  if (flag === false) return 'No';
+  return null;
 }
 
 export function resultCountLabel(total) {

@@ -441,6 +441,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Integrantes de un proyecto: nombre · rol · institución */
+.product-members {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+
 .product-field a {
   display: inline-flex;
   align-items: center;
