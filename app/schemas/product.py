@@ -34,6 +34,19 @@ PUBLICATION_ONLY_FIELDS = ("doi", "venue", "work_type", "issn", "publisher", "vo
 PROJECT_ONLY_FIELDS = ("project_status", "principal_investigator", "end_year", "funding_type", "funding_entity")
 
 
+def resolve_research_line(line: str, other: str | None) -> str:
+    """Línea que se guarda: una oficial o, con «Otra», el texto escrito (la oficial si coincide)."""
+    if line == OTHER_RESEARCH_LINE:
+        other = (other or "").strip()
+        if not other:
+            raise ValueError("Write the research line when choosing 'Otra'.")
+        official = {item.casefold(): item for item in RESEARCH_LINES}
+        return official.get(other.casefold(), other)
+    if line not in RESEARCH_LINES:
+        raise ValueError("Research line is not valid.")
+    return line
+
+
 def _choice(value: str | None, allowed: tuple[str, ...], label: str) -> str | None:
     """Un valor de catálogo opcional: vacío equivale a no indicarlo."""
     if value is None or not value.strip():
@@ -169,11 +182,7 @@ class ProductCreate(BaseModel):
     @model_validator(mode="after")
     def other_research_line(self) -> "ProductCreate":
         """«Otra»: se guarda la línea escrita. Si coincide con una oficial, se usa la oficial."""
-        if self.research_line == OTHER_RESEARCH_LINE:
-            if not self.research_line_other:
-                raise ValueError("Write the research line when choosing 'Otra'.")
-            official = {line.casefold(): line for line in RESEARCH_LINES}
-            self.research_line = official.get(self.research_line_other.casefold(), self.research_line_other)
+        self.research_line = resolve_research_line(self.research_line, self.research_line_other)
         self.research_line_other = None
         return self
 
@@ -199,6 +208,29 @@ class ProductCreate(BaseModel):
     def product_columns(self) -> dict:
         """Lo que va a la tabla `products` (los indicadores van a `product_bibliometrics`)."""
         return self.model_dump(exclude={"research_line_other", "sjr_quartile", "citations"})
+
+
+class ResearchLineUpdate(BaseModel):
+    """Cambio de la línea de investigación de una obra ya publicada (pedido del cliente).
+
+    Mismas reglas que el registro: una línea oficial o «Otra» con el texto escrito.
+    """
+
+    research_line: str
+    research_line_other: str | None = Field(default=None, max_length=255)
+
+    @model_validator(mode="after")
+    def valid_line(self) -> "ResearchLineUpdate":
+        self.research_line = resolve_research_line(self.research_line, self.research_line_other)
+        self.research_line_other = None
+        return self
+
+
+class ResearchLineEditable(BaseModel):
+    """Si la persona con sesión puede cambiar la línea de esa obra publicada."""
+
+    editable: bool
+    research_line: str
 
 
 class OrcidItemImport(BaseModel):

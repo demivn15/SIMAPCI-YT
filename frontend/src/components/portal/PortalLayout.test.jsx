@@ -29,12 +29,12 @@ function renderAt(path) {
 const mainNav = () => screen.getByRole('navigation', { name: 'Navegación principal' });
 const tabNames = () => within(mainNav()).getAllByRole('link').map((link) => link.textContent);
 
+// «Comparar docentes» ya no es pública: solo la ve el decano (pedido del cliente).
 const PUBLIC = [
   'Inicio',
   'Publicaciones y proyectos',
   'Docentes',
   'Colaboraciones',
-  'Comparar docentes',
   'Cómo leer los indicadores',
 ];
 
@@ -59,6 +59,13 @@ describe('PortalLayout', () => {
     expect(screen.getByText('Profesor')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Cerrar sesión/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Iniciar sesión/ })).not.toBeInTheDocument();
+  });
+
+  it('el decano ve lo del profesor y además «Comparar docentes»', () => {
+    Object.assign(auth, { user: { name: 'Decana Ruiz', role: 'dean' }, isAuthenticated: true });
+    renderAt('/inicio');
+    expect(tabNames()).toEqual(['Mi panel', ...PUBLIC, 'Comparar docentes']);
+    expect(screen.getByText('Decano')).toBeInTheDocument();
   });
 
   it('el Revisor ve las pestañas públicas (su pantalla aún no existe) y su rol', () => {

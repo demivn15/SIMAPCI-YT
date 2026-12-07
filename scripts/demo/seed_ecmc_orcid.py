@@ -49,6 +49,11 @@ Base consolidada (corte 26/11/2026, pedido del cliente):
   No verificable → no_verificable.
 - También se guardan ISSN, editorial, volumen, número y páginas. El tipo de investigación no
   viene en el volcado: queda vacío.
+- Línea de investigación: si el volcado trae la columna «Línea de investigación» (la línea sugerida
+  por el Excel consolidado), se usa esa. Las obras sin línea en el Excel quedan «Por clasificar»,
+  para escribirla a mano; no se adivina por palabras clave. Con un volcado sin esa columna (el
+  formato anterior) se mantiene la clasificación provisional por palabras clave.
+  `--actualizar-lineas` aplica estas líneas a obras ya cargadas.
 
 Uso (desde la raíz del repo, con la BD migrada: `alembic upgrade head`):
     python -m scripts.demo.seed_ecmc_orcid --sql RUTA.sql --dry-run
@@ -128,6 +133,9 @@ AREA_FALLBACK: list[tuple[str, str]] = [
     ("engineering", LINE_IT),
 ]
 UNCLASSIFIED_LINE = "Por clasificar"
+# Columna del volcado consolidado con la línea sugerida por el Excel (hoja Publicaciones).
+EXCEL_LINE_COLUMN = "Línea de investigación"
+OFFICIAL_LINES = (LINE_EQUATIONS, LINE_DATA, LINE_SCIENTIFIC, LINE_AI, LINE_IT, LINE_CTS)
 
 
 # ---------------------------------------------------------------------------
@@ -214,6 +222,14 @@ def classify_research_line(title: str, categories: str, area: str) -> str:
         if area_key in area_text:
             return line
     return UNCLASSIFIED_LINE
+
+
+def research_line_for(row: dict) -> str:
+    """Línea de la obra: la del Excel si el volcado la trae; si no, la provisional por palabras clave."""
+    if EXCEL_LINE_COLUMN in row:
+        line = _clean(row.get(EXCEL_LINE_COLUMN))
+        return line if line in OFFICIAL_LINES else UNCLASSIFIED_LINE
+    return classify_research_line(row["Título"], _clean(row.get("Campo / Categorías")), _clean(row.get("Área Publicación")))
 
 
 def _clean(value) -> str:
@@ -410,9 +426,7 @@ def build_plan(dump: dict[str, list[dict]], departments: tuple[str, ...], only_y
             year=_year(first["Año"]),
             doi=doi[:255] if doi else None,
             venue=_clean(first["Revista/Conferencia"])[:500] or None,
-            research_line=classify_research_line(
-                first["Título"], _clean(first["Campo / Categorías"]), _clean(first["Área Publicación"])
-            ),
+            research_line=research_line_for(first),
             external_id=external_id,
             authors=authors,
             work_type=WORK_TYPE_BY_SOURCE.get(_clean(first["Tipo"])),
@@ -443,7 +457,7 @@ def seed_username(orcid: str) -> str:
     return f"{SEED_USERNAME_PREFIX}{orcid.lower()}"
 
 
-def apply_plan(db, plan: SeedPlan) -> Counter:
+def apply_plan(db, plan: SeedPlan, update_lines: bool = False) -> Counter:
     """Inserta perfiles técnicos y productos. Es idempotente: lo que ya existe no se duplica.
 
     Si el perfil o los indicadores ya existen pero les falta un dato que esta versión del script
@@ -496,6 +510,9 @@ def apply_plan(db, plan: SeedPlan) -> Counter:
             stats["productos ya existentes (saltados)"] += 1
             if product.owner_id in seed_owner_ids and _complete_product(product, item):
                 stats["datos de obra completados"] += 1
+            if update_lines and product.owner_id in seed_owner_ids and product.research_line != item.research_line:
+                product.research_line = item.research_line
+                stats["líneas de investigación actualizadas"] += 1
         else:
             product = Product(
                 owner_id=owner_id,
@@ -583,7 +600,7 @@ def print_summary(plan: SeedPlan) -> None:
     print(f"Docentes:             {len(plan.professors)} ({len(plan.without_works)} sin obras formales)")
     print(f"Productos a cargar:   {len(plan.products)} "
           f"({sum(1 for p in plan.products if p.doi)} con DOI)")
-    print("Por línea de investigación (PROVISIONAL):")
+    print("Por línea de investigación:")
     for line, count in lines.most_common():
         print(f"  {count:4d}  {line}")
     print("Filas descartadas o consolidadas:")
@@ -597,6 +614,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Ruta del volcado (por defecto: la base consolidada en scripts/demo/data)")
     parser.add_argument("--departamentos", default=",".join(DEFAULT_DEPARTMENTS),
                         help="Departamentos a cargar, separados por coma (por defecto: los tres de la ECMC)")
+    parser.add_argument("--actualizar-lineas", action="store_true",
+                        help="Aplicar la línea del volcado a las obras ya cargadas (reemplaza la anterior)")
     parser.add_argument("--solo-yachay", action="store_true",
                         help="Cargar solo obras con afiliación Yachay confirmada")
     parser.add_argument("--dry-run", action="store_true", help="Mostrar el resumen sin escribir en la BD")
@@ -622,7 +641,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from app.db.session import SessionLocal
     with SessionLocal() as db:
-        stats = apply_plan(db, plan)
+        stats = apply_plan(db, plan, update_lines=args.actualizar_lineas)
     print()
     for key, value in stats.items():
         print(f"{key}: {value}")

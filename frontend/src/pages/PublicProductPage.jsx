@@ -8,6 +8,7 @@
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink, FileText, FolderKanban } from 'lucide-react';
+import ResearchLineEditor from '../components/catalog/ResearchLineEditor';
 import { getPublicProduct } from '../services/catalogService';
 import {
   affiliationLabel,
@@ -103,7 +104,9 @@ export default function PublicProductPage() {
 
         <dl className="product-fields">
           <Field label="Año">{product.year}</Field>
-          <Field label="Línea de investigación">{product.research_line}</Field>
+          <Field label="Línea de investigación">
+            <ResearchLineEditor product={product} />
+          </Field>
           <Field label="Tipo de investigación">
             {product.research_type ? researchTypeLabel(product.research_type) : null}
           </Field>

@@ -66,6 +66,7 @@ def login(credentials: LoginRequest, response: Response, db: Session = Depends(g
                 username=user_data["username"],
                 full_name=user_data["full_name"],
                 email=user_data["email"],
+                is_dean=bool(user_data.get("is_dean")),
             ),
         )
     except EmailAlreadyRegisteredError as exc:

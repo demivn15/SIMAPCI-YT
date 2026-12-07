@@ -60,8 +60,12 @@ def require_roles(*allowed_roles: str):
 
     return role_guard
 
-# Guard for professor-only (private) functions
-get_current_professor = require_roles("professor")
+# Guard for professor-only (private) functions. El decano también es profesor: puede registrar
+# obras, ver sus notificaciones y renovar su sesión.
+get_current_professor = require_roles("professor", "dean")
+
+# Guard for the dean's functions («Comparar docentes»)
+get_current_dean = require_roles("dean")
 
 # Guard for the council's review functions (review queue and decisions).
 # Corrects defect D-05: these routes used get_current_professor, so a council member signing in

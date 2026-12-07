@@ -103,8 +103,12 @@ class LDAPService:
             # Depending on the LDAP schema, membership is checked via 'memberOf' attribute 
             # or by querying the group container directly.
             is_professor = cls._verify_professor_membership(user_dn, user_entry)
-            
-            if not is_professor:
+            # El decano (grupo LDAP_DEAN_GROUP_CN, opcional) también puede entrar.
+            is_dean = bool(settings.LDAP_DEAN_GROUP_CN) and cls._verify_group_membership(
+                user_dn, user_entry, settings.LDAP_DEAN_GROUP_CN
+            )
+
+            if not is_professor and not is_dean:
                 return None # User is authenticated, but not authorized as a professor
 
             # Return basic user payload for session creation
@@ -113,7 +117,8 @@ class LDAPService:
                 "username": str(user_entry.uid) if hasattr(user_entry, 'uid') else username,
                 "full_name": str(user_entry.cn) if hasattr(user_entry, 'cn') else username,
                 "email": str(user_entry.mail) if hasattr(user_entry, 'mail') else None,
-                "dn": user_dn
+                "dn": user_dn,
+                "is_dean": is_dean,
             }
 
         except LDAPException:
@@ -124,10 +129,15 @@ class LDAPService:
     @classmethod
     def _verify_professor_membership(cls, user_dn: str, user_entry) -> bool:
         """Checks if the user belongs to the designated professor group."""
+        return cls._verify_group_membership(user_dn, user_entry, settings.LDAP_PROFESSOR_GROUP_CN)
+
+    @classmethod
+    def _verify_group_membership(cls, user_dn: str, user_entry, group_cn: str) -> bool:
+        """Checks if the user belongs to the given group (professor or dean)."""
         
         # Method A: Check 'memberOf' attribute if supported by the directory schema
         if hasattr(user_entry, 'memberOf') and user_entry.memberOf:
-            group_identifier = settings.LDAP_PROFESSOR_GROUP_CN.lower()
+            group_identifier = group_cn.lower()
             for group in user_entry.memberOf:
                 if group_identifier in str(group).lower():
                     return True
@@ -136,7 +146,7 @@ class LDAPService:
         try:
             with cls._get_service_connection() as conn:
                 # Search for the group object and check if the user is listed in its members
-                group_filter = f"(&(objectClass=group)(cn={escape_filter_chars(settings.LDAP_PROFESSOR_GROUP_CN)})(member={escape_filter_chars(user_dn)}))"
+                group_filter = f"(&(objectClass=group)(cn={escape_filter_chars(group_cn)})(member={escape_filter_chars(user_dn)}))"
                 conn.search(
                     search_base = settings.LDAP_GROUP_BASE_DN,
                     search_filter = group_filter,

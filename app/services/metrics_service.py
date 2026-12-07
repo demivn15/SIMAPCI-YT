@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.models.product import YACHAY_AFFILIATION_TYPES, Product
 from app.models.product_bibliometrics import QUARTILES, ProductBibliometrics
-from app.models.user import ROLE_PROFESSOR, User
+from app.models.user import FACULTY_ROLES, User
 from app.services.catalog_service import CATALOG_STATUS
 
 NO_QUARTILE = "sin_cuartil"
@@ -153,7 +153,7 @@ def load_works(db: Session, filters: MetricFilters = NO_FILTERS) -> tuple[list[_
         query = query.where(ProductBibliometrics.sjr_quartile == filters.quartile)
 
     rows = db.execute(query).all()
-    professors = {u.id: u for u in db.scalars(select(User).where(User.role == ROLE_PROFESSOR))}
+    professors = {u.id: u for u in db.scalars(select(User).where(User.role.in_(FACULTY_ROLES)))}
     by_name = {_name_key(u.full_name): u.id for u in professors.values()}
 
     works = []

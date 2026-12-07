@@ -31,7 +31,7 @@ from itertools import combinations
 import networkx as nx
 from sqlalchemy.orm import Session
 
-from app.models.user import ROLE_PROFESSOR, User
+from app.models.user import FACULTY_ROLES, User
 from app.services.metrics_service import (
     NO_FILTERS,
     MetricFilters,
@@ -387,7 +387,7 @@ class ProfessorWithoutFilteredWorks(LookupError):
 def professor_profile(db: Session, professor_id: str, filters: MetricFilters = NO_FILTERS) -> dict:
     """Ficha pública del profesor. No expone correo ni usuario."""
     user = db.get(User, professor_id)
-    if user is None or user.role != ROLE_PROFESSOR:
+    if user is None or user.role not in FACULTY_ROLES:
         raise ProfessorNotFound(professor_id)
     if filters != NO_FILTERS:
         all_works, _ = load_works(db)

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List, Literal
 
-from app.api.deps import get_current_professor, get_current_reviewer
+from app.api.deps import get_current_professor, get_current_reviewer, require_roles
 from app.db.session import get_db
 from app.models.user import User  # <-- Importamos User al inicio correctamente
 from app.schemas.catalog import (
@@ -20,6 +20,8 @@ from app.schemas.product import (
     ProductCreate,
     ProductExistenceResponse,
     ProductResponse,
+    ResearchLineEditable,
+    ResearchLineUpdate,
     ReviewDecisionSchema,
 )
 from app.services.catalog_service import (
@@ -41,6 +43,9 @@ from app.services.product_service import (
 )
 
 router = APIRouter(prefix="/products", tags=["Products"])
+
+# Cambiar la línea de una obra publicada: un autor (profesor) o el Revisor.
+get_line_editor = require_roles("professor", "dean", "reviewer")
 
 MAX_CATALOG_PAGE_SIZE = 100
 
@@ -231,3 +236,43 @@ def review_product_decision(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except (ProductError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/{product_id}/research-line", response_model=ResearchLineEditable, status_code=status.HTTP_200_OK)
+def get_research_line_permission(
+    product_id: str,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_line_editor),
+):
+    """Si la persona con sesión puede cambiar la línea de esta obra publicada (pedido del cliente)."""
+    product = get_catalog_product(db, product_id)
+    if product is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found in the catalogue.")
+    user = db.get(User, current_user.get("user_id"))
+    return ResearchLineEditable(
+        editable=ProductService.can_edit_research_line(db, product, user),
+        research_line=product.research_line,
+    )
+
+
+@router.patch("/{product_id}/research-line", response_model=CatalogProductResponse, status_code=status.HTTP_200_OK)
+def update_published_research_line(
+    product_id: str,
+    data: ResearchLineUpdate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_line_editor),
+):
+    """
+    Cambia solo la línea de investigación de una obra ya publicada (estado «verificado»).
+
+    Pedido del cliente: las obras de la base consolidada sin línea en el Excel quedan «Por
+    clasificar» y un autor debe poder escribirla, con las líneas oficiales o «Otra». 404 si la obra
+    no existe o no está publicada; 403 si quien pide no es autor ni Revisor.
+    """
+    user = db.get(User, current_user.get("user_id"))
+    try:
+        return ProductService.update_research_line(db, product_id, user, data)
+    except ProductNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc

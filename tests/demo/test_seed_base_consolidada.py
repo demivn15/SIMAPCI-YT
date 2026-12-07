@@ -18,11 +18,13 @@ from app.models.user import User
 from scripts.demo.seed_ecmc_orcid import (
     DEFAULT_DEPARTMENTS,
     DEFAULT_DUMP,
+    UNCLASSIFIED_LINE,
     affiliation_type_from_row,
     apply_plan,
     build_plan,
     edition_from_row,
     read_dump,
+    research_line_for,
 )
 
 PUB_COLUMNS = (
@@ -135,3 +137,32 @@ def test_la_base_consolidada_se_migra_completa_y_las_estadisticas_salen_de_la_bd
     assert {o["value"] for o in options["contribution_types"]} == {
         "articulo", "capitulo_libro", "proceedings", "articulo_revision", "editorial", "libro",
     }
+    # La línea es la sugerida por el Excel; las 361 obras sin línea quedan para escribirla a mano.
+    unclassified = db_session.scalar(
+        select(func.count()).select_from(Product).where(Product.research_line == UNCLASSIFIED_LINE)
+    )
+    assert unclassified == 361
+
+
+def test_linea_del_excel_y_sin_linea_por_clasificar():
+    """Con la columna del Excel manda el Excel; sin la columna (volcado anterior), las palabras clave."""
+    row = {"Título": "Deep learning for crops", "Campo / Categorías": "", "Área Publicación": ""}
+    assert research_line_for({**row, "Línea de investigación": "Ciencia de datos"}) == "Ciencia de datos"
+    assert research_line_for({**row, "Línea de investigación": None}) == UNCLASSIFIED_LINE
+    assert research_line_for({**row, "Línea de investigación": "Robótica"}) == UNCLASSIFIED_LINE
+    assert research_line_for(row) == "Inteligencia artificial"
+
+
+def test_actualizar_lineas_reemplaza_la_linea_de_obras_ya_cargadas(tmp_path, db_session):
+    plan = build_plan(read_dump(_dump(tmp_path)), ("Matemáticas",), only_yachay=False)
+    apply_plan(db_session, plan)
+    for product in db_session.scalars(select(Product)):
+        product.research_line = "Inteligencia artificial"  # como la dejaba la clasificación anterior
+    db_session.commit()
+
+    sin_bandera = apply_plan(db_session, plan)
+    con_bandera = apply_plan(db_session, plan, update_lines=True)
+
+    assert sin_bandera["líneas de investigación actualizadas"] == 0
+    assert con_bandera["líneas de investigación actualizadas"] == 3
+    assert {p.research_line for p in db_session.scalars(select(Product))} == {item.research_line for item in plan.products}

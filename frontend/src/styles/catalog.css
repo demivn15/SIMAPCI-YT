@@ -558,3 +558,32 @@
     display: none;
   }
 }
+
+/* Cambiar la línea de investigación de una obra publicada (detalle) */
+.line-edit-button {
+  min-height: 32px;
+  margin-left: 12px;
+  padding: 4px 12px;
+  font-size: 14px;
+  gap: 6px;
+}
+
+.line-edit-saved {
+  margin-left: 12px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.line-edit-form {
+  display: grid;
+  gap: 8px;
+  max-width: 34rem;
+}
+
+.line-edit-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
