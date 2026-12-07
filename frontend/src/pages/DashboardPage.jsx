@@ -27,8 +27,8 @@ export default function DashboardPage() {
         <div className="quick-actions">
           <Link to="/products/new?tipo=publicacion">
             <BookOpen aria-hidden="true" />
-            <strong>Registrar publicación</strong>
-            <span>Artículos, libros y otros trabajos publicados</span>
+            <strong>Registrar obra de relevancia</strong>
+            <span>Artículos, capítulos de libro, proceedings y libros</span>
           </Link>
           <Link to="/products/new?tipo=proyecto">
             <FolderPlus aria-hidden="true" />

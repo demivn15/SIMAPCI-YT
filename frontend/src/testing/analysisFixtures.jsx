@@ -165,8 +165,10 @@ function UrlProbe() {
 export const currentUrl = () => screen.getByTestId('url').textContent;
 
 /** Renderiza una página en la ruta indicada, con TanStack Query y una sonda de la URL. */
-export function renderRoute(path, routePath, element) {
+export function renderRoute(path, routePath, element, { authUser = null } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Sesión simulada (la caché que llena AuthProvider), para lo que solo ve un rol (p. ej., el decano).
+  if (authUser) queryClient.setQueryData(['authUser'], authUser);
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>

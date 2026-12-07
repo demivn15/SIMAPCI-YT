@@ -7,7 +7,7 @@
  */
 import { Link, useLocation } from 'react-router-dom';
 import { FileText, FolderKanban } from 'lucide-react';
-import { groupByYear, productTypeLabel, projectStatusLabel } from '../../utils/catalogFilters';
+import { groupByYear, productTypeLabel, projectStatusLabel, workTypeLabel } from '../../utils/catalogFilters';
 
 function EntryMeta({ product }) {
   if (product.type === 'proyecto') {
@@ -22,11 +22,13 @@ function EntryMeta({ product }) {
       </p>
     );
   }
-  return product.venue ? (
+  if (!product.venue && !product.work_type) return null;
+  return (
     <p className="catalog-entry-meta">
-      <cite>{product.venue}</cite>
+      {product.work_type && <span>{workTypeLabel(product.work_type)}</span>}
+      {product.venue && <cite>{product.venue}</cite>}
     </p>
-  ) : null;
+  );
 }
 
 export default function CatalogList({ products }) {

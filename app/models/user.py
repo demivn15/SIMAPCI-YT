@@ -20,7 +20,11 @@ from sqlalchemy.orm import Mapped, mapped_column, validates
 # "professor" coincide con el claim "role" que ya emite el JWT de /auth/login.
 ROLE_PROFESSOR = "professor"
 ROLE_REVIEWER = "reviewer"
-VALID_ROLES = (ROLE_PROFESSOR, ROLE_REVIEWER)
+# Decano: lo del profesor más «Comparar docentes». Lo asigna el grupo LDAP_DEAN_GROUP_CN.
+ROLE_DEAN = "dean"
+VALID_ROLES = (ROLE_PROFESSOR, ROLE_REVIEWER, ROLE_DEAN)
+# Roles con producción propia: el decano también es profesor de la Escuela.
+FACULTY_ROLES = (ROLE_PROFESSOR, ROLE_DEAN)
 
 AUTH_PROVIDER_LDAP = "ldap"
 DEFAULT_SCHOOL = "ECMC"
@@ -34,7 +38,7 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint(
-            "role IN ('professor', 'reviewer')",
+            "role IN ('professor', 'reviewer', 'dean')",
             name="valid_role",
         ),
         CheckConstraint(

@@ -17,7 +17,9 @@ class ResearchLineCount(BaseModel):
 
 
 class ContributionTypeCount(BaseModel):
-    contribution_type: str | None = Field(description="Tipo según Crossref/OpenAlex; null si no se conoce")
+    contribution_type: str | None = Field(
+        description="Subtipo de obra de relevancia; si no se registró, el tipo de Crossref/OpenAlex; null si no se conoce"
+    )
     count: int
 
 

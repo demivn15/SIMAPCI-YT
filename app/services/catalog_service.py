@@ -23,6 +23,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.product import Product
 from app.models.user import User
+from app.schemas.product import OTHER_RESEARCH_LINE, RESEARCH_LINES
 from app.services.product_identity_service import PUBLIC_STATUS
 
 # Un solo lugar define qué entra al catálogo. Se reutiliza el estado público de HU07/HU05
@@ -112,7 +113,10 @@ def _catalog_conditions(filters: CatalogCriteria) -> list[ColumnElement[bool]]:
         conditions.append(Product.year >= filters.year_from)
     if filters.year_to is not None:
         conditions.append(Product.year <= filters.year_to)
-    if filters.research_line:
+    if filters.research_line == OTHER_RESEARCH_LINE:
+        # «Otras líneas»: lo que el profesor escribió a mano (o sin clasificar), fuera del catálogo oficial.
+        conditions.append(Product.research_line.notin_(RESEARCH_LINES))
+    elif filters.research_line:
         conditions.append(Product.research_line == filters.research_line)
 
     return conditions

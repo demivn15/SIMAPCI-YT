@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     
     # Authorization Filter for Professors
     LDAP_PROFESSOR_GROUP_CN: str # Common Name of the professor group
+    # Grupo del decano (opcional): sus miembros entran con rol «dean», que además de lo del
+    # profesor tiene «Comparar docentes». Sin valor, nadie entra como decano.
+    LDAP_DEAN_GROUP_CN: str | None = None
 
     COOKIE_SECURE: bool = False
 

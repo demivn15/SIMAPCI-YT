@@ -6,10 +6,12 @@ El servicio no conoce HTTP: lanza excepciones de dominio y es el endpoint el que
 traduce a códigos de estado (igual que user_service.py).
 """
 
+import unicodedata
 from datetime import datetime
 from app.models.product import Product
-from app.models.user import User
-from app.schemas.product import ProductCreate
+from app.models.product_bibliometrics import ProductBibliometrics
+from app.models.user import ROLE_REVIEWER, User
+from app.schemas.product import ProductCreate, ResearchLineUpdate
 from app.services.notification_service import (
     PRODUCT_IMPORTED,
     PRODUCT_LOADED,
@@ -19,6 +21,8 @@ from app.services.product_identity_service import find_existing_product
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+MANUAL_METRICS_SOURCE = "Registro manual del profesor"
 
 
 class ProductError(Exception):
@@ -37,6 +41,13 @@ class ProductNotFoundError(ProductError):
     """No hay ningún producto con ese identificador."""
 
 
+def _name_key(name: str | None) -> str:
+    """Nombre comparable: sin tildes, en minúsculas y con espacios simples."""
+    text = unicodedata.normalize("NFD", name or "")
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+    return " ".join(text.lower().replace(",", " ").split())
+
+
 class ProductService:
     @staticmethod
     def _find_duplicate(db: Session, data: ProductCreate) -> str | None:
@@ -47,6 +58,18 @@ class ProductService:
         """
         check = find_existing_product(db, doi=data.doi, project_code=data.project_code)
         return check.field if check.exists else None
+
+    @staticmethod
+    def _manual_bibliometrics(product_id: str, data: ProductCreate) -> ProductBibliometrics | None:
+        """Indicadores que el profesor escribió en el registro manual, o None si no escribió ninguno."""
+        if data.sjr_quartile is None and data.citations is None:
+            return None
+        return ProductBibliometrics(
+            product_id=product_id,
+            sjr_quartile=data.sjr_quartile,
+            citations=data.citations,
+            data_source=MANUAL_METRICS_SOURCE,
+        )
 
     @classmethod
     def create_product(cls, db: Session, owner_id: str | None, data: ProductCreate) -> Product:
@@ -67,10 +90,16 @@ class ProductService:
             school=owner.school,
             status="cargado",
             source="manual",
-            **data.model_dump(),
+            **data.product_columns(),
         )
         db.add(product)
         try:
+            db.flush()
+            # Cuartil y citas escritos a mano: así la obra suma en las estadísticas como las
+            # cargadas desde la base consolidada (pedido del cliente).
+            metrics = cls._manual_bibliometrics(product.id, data)
+            if metrics is not None:
+                db.add(metrics)
             db.commit()
         except IntegrityError as exc:
             db.rollback()
@@ -81,6 +110,35 @@ class ProductService:
         # T-HU08-04 y CA22: aviso de carga exitosa al autor.
         notify_product_event(db, product, PRODUCT_LOADED)
 
+        return product
+
+    # --- Cambio de la línea de investigación de una obra publicada (pedido del cliente) -------
+
+    @staticmethod
+    def can_edit_research_line(db: Session, product: Product, user: User | None) -> bool:
+        """Puede cambiarla el Revisor o un autor de la obra.
+
+        Las obras de la base consolidada están a nombre de un perfil técnico (no del profesor que
+        inicia sesión por LDAP), así que «autor» es el dueño o quien figura por nombre en la lista
+        de autores, igual que acredita las obras metrics_service.
+        """
+        if user is None or not user.is_active:
+            return False
+        if user.role == ROLE_REVIEWER or product.owner_id == user.id:
+            return True
+        return _name_key(user.full_name) in {_name_key(author) for author in product.authors or []}
+
+    @classmethod
+    def update_research_line(cls, db: Session, product_id: str, user: User | None, data: ResearchLineUpdate) -> Product:
+        """Cambia solo la línea de investigación de una obra ya publicada (estado «verificado»)."""
+        product = db.get(Product, product_id)
+        if product is None or product.status != "verificado":
+            raise ProductNotFoundError("Published product not found.")
+        if not cls.can_edit_research_line(db, product, user):
+            raise PermissionError("Only an author of the work or a reviewer can change its research line.")
+        product.research_line = data.research_line
+        db.commit()
+        db.refresh(product)
         return product
 
     @classmethod

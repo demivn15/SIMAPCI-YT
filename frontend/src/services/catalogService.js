@@ -41,6 +41,21 @@ export async function listCatalogProfessors() {
   return data;
 }
 
+/** Si la persona con sesión puede cambiar la línea de una obra publicada: { editable, research_line }. */
+export async function getResearchLinePermission(id) {
+  const { data } = await api.get(`/products/${encodeURIComponent(id)}/research-line`);
+  return data;
+}
+
+/** Cambia solo la línea de investigación de una obra publicada; devuelve la obra actualizada. */
+export async function updateResearchLine(id, { researchLine, researchLineOther }) {
+  const { data } = await api.patch(`/products/${encodeURIComponent(id)}/research-line`, {
+    research_line: researchLine,
+    research_line_other: researchLineOther || null,
+  });
+  return data;
+}
+
 /** Devuelve null si el producto no existe o no está publicado; propaga los demás errores. */
 export async function getPublicProduct(id) {
   try {

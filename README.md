@@ -45,6 +45,7 @@ A secure, scalable, role-based authentication and authorization web application 
    * **Step 2 (User Authentication):** The backend attempts an LDAP bind using the user’s full Distinguished Name (DN) and submitted password.
 2. **Authorization (Role-Based Access Control - RBAC):**
    * Upon successful credential bind, the backend checks group membership against `LDAP_PROFESSOR_GROUP_CN` (either via the `memberOf` attribute or explicit group container lookup).
+   * Dean profile: members of the optional `LDAP_DEAN_GROUP_CN` group sign in with role `dean`. The dean keeps every professor function and is the only role that sees «Comparar docentes». In the mock directory, `LDAP_DEAN_GROUP_CN=ship_crew` lets `fry` / `fry` sign in as dean.
 3. **Session Management (Stateless JWT in HttpOnly Cookies):**
    * Once authenticated and authorized, the backend issues an `HS256`-signed JWT token containing user identity details and role assertions.
    * The token is returned in a secure `HttpOnly`, `SameSite=Lax` cookie to prevent Cross-Site Scripting (XSS) and mitigate Cross-Site Request Forgery (CSRF).

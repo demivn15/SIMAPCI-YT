@@ -115,7 +115,7 @@ describe('PR-HU05-01 · detalle sin sesión y sin datos privados (CA14)', () => 
     const detalle = await screen.findByRole('article');
     expect(within(detalle).getByRole('heading', { level: 1, name: PUBLICACION.title })).toBeInTheDocument();
     expect(within(detalle).getByText('María García, Juan Pérez')).toBeInTheDocument();
-    expect(within(detalle).getByText('Publicación científica')).toBeInTheDocument();
+    expect(within(detalle).getByText('Obra de relevancia')).toBeInTheDocument();
     expect(within(detalle).getByText('2024')).toBeInTheDocument();
     expect(within(detalle).getByRole('link', { name: /10\.1016\/j\.jcp\.2024\.112345/ })).toHaveAttribute(
       'href',

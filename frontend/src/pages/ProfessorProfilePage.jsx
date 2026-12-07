@@ -17,6 +17,7 @@ import ResearchLinesChart from '../components/metrics/ResearchLinesChart';
 import ExternalCollaboration from '../components/metrics/ExternalCollaboration';
 import NetworkGraph from '../components/network/NetworkGraph';
 import useAnalysisFilters from '../hooks/useAnalysisFilters';
+import useSessionUser, { ROLE_DEAN } from '../hooks/useSessionUser';
 import { getProfessorProfile } from '../services/metricsService';
 import { hasActiveAnalysisFilters } from '../utils/analysisFilters';
 import { displayName, formatNumber, shortName, shortResearchLine } from '../utils/metricsFormat';
@@ -104,6 +105,7 @@ function NotFound({ filtered, onReset }) {
 export default function ProfessorProfilePage() {
   const { professorId } = useParams();
   const { filters, apiParams, setFilters, resetFilters, options } = useAnalysisFilters();
+  const isDean = useSessionUser()?.role === ROLE_DEAN;
   const profileQuery = useQuery({
     queryKey: ['metrics', 'professor', professorId, apiParams],
     queryFn: () => getProfessorProfile(professorId, apiParams),
@@ -166,10 +168,13 @@ export default function ProfessorProfilePage() {
             .filter(Boolean)
             .join(' · ')}
         </p>
-        <Link to={`/comparar?ids=${encodeURIComponent(profile.id)}`} className="btn btn-outline analysis-compare-link">
-          <GitCompareArrows size={18} aria-hidden="true" />
-          Comparar con otro docente
-        </Link>
+        {/* «Comparar docentes» es solo del decano (pedido del cliente) */}
+        {isDean && (
+          <Link to={`/comparar?ids=${encodeURIComponent(profile.id)}`} className="btn btn-outline analysis-compare-link">
+            <GitCompareArrows size={18} aria-hidden="true" />
+            Comparar con otro docente
+          </Link>
+        )}
       </header>
 
       <AnalysisFilters filters={filters} options={options} onChange={setFilters} onReset={resetFilters} />

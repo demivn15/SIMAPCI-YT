@@ -8,8 +8,17 @@
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink, FileText, FolderKanban } from 'lucide-react';
+import ResearchLineEditor from '../components/catalog/ResearchLineEditor';
 import { getPublicProduct } from '../services/catalogService';
-import { productTypeLabel, projectStatusLabel } from '../utils/catalogFilters';
+import {
+  affiliationLabel,
+  editionLabel,
+  fundingLabel,
+  productTypeLabel,
+  projectStatusLabel,
+  researchTypeLabel,
+  workTypeLabel,
+} from '../utils/catalogFilters';
 
 function Field({ label, children }) {
   if (children === null || children === undefined || children === '') return null;
@@ -95,17 +104,34 @@ export default function PublicProductPage() {
 
         <dl className="product-fields">
           <Field label="Año">{product.year}</Field>
-          <Field label="Línea de investigación">{product.research_line}</Field>
+          <Field label="Línea de investigación">
+            <ResearchLineEditor product={product} />
+          </Field>
+          <Field label="Tipo de investigación">
+            {product.research_type ? researchTypeLabel(product.research_type) : null}
+          </Field>
+          <Field label="Tipo de afiliación">{product.affiliation_type ? affiliationLabel(product.affiliation_type) : null}</Field>
           {isProject ? (
             <>
               <Field label="Código del proyecto">{product.project_code}</Field>
               <Field label="Estado del proyecto">
                 {product.project_status ? projectStatusLabel(product.project_status) : null}
               </Field>
+              <Field label="Investigador principal">{product.principal_investigator}</Field>
+              <Field label="Fin previsto">{product.end_year}</Field>
+              <Field label="Financiamiento">
+                {product.funding_type
+                  ? [fundingLabel(product.funding_type), product.funding_entity].filter(Boolean).join(' · ')
+                  : product.funding_entity}
+              </Field>
             </>
           ) : (
             <>
+              <Field label="Tipo de obra">{product.work_type ? workTypeLabel(product.work_type) : null}</Field>
               <Field label="Revista o medio">{product.venue}</Field>
+              <Field label="Casa editorial">{product.publisher}</Field>
+              <Field label="ISSN o ISBN">{product.issn}</Field>
+              <Field label="Edición">{editionLabel(product)}</Field>
               <Field label="DOI">
                 {product.doi ? (
                   <a href={`https://doi.org/${product.doi}`} target="_blank" rel="noreferrer">

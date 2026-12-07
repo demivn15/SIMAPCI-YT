@@ -16,7 +16,7 @@ las traduce a códigos de estado. Así se puede probar sin levantar la API.
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from app.models.user import AUTH_PROVIDER_LDAP, User
+from app.models.user import AUTH_PROVIDER_LDAP, ROLE_DEAN, ROLE_PROFESSOR, User
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -31,6 +31,16 @@ class LdapIdentity:
     username: str
     full_name: str
     email: str | None
+    # Miembro del grupo LDAP del decano: entra con rol «dean».
+    is_dean: bool = False
+
+
+def _directory_role(current: str | None, is_dean: bool) -> str:
+    """Rol según el directorio: decano si está en su grupo; si dejó de estarlo, vuelve a profesor.
+    El rol de Revisor no viene de LDAP: se conserva."""
+    if is_dean:
+        return ROLE_DEAN if current in (None, ROLE_PROFESSOR, ROLE_DEAN) else current
+    return ROLE_PROFESSOR if current in (None, ROLE_DEAN) else current
 
 
 @dataclass(frozen=True)
@@ -88,7 +98,8 @@ class UserService:
         Reglas:
         1. El usuario se reconoce por su username de LDAP (uid), que no cambia.
         2. Si ya existe: se actualiza last_login_at y se sincronizan nombre y correo.
-        3. Si no existe: se crea con rol "professor" y estado activo.
+        3. Si no existe: se crea con rol "professor" (o "dean" si está en el grupo del decano) y
+           estado activo. En cada acceso el rol de decano se sincroniza con el directorio.
         4. Un correo nunca puede quedar en dos cuentas (CA02).
         """
 
@@ -103,7 +114,9 @@ class UserService:
 
         existing = cls.get_by_username(db, username)
         if existing is not None:
-            return ProvisioningResult(user=cls._sync_existing(db, existing, email, full_name), created=False)
+            return ProvisioningResult(
+                user=cls._sync_existing(db, existing, email, full_name, identity.is_dean), created=False
+            )
 
         # Control de duplicados ANTES de insertar: así el error es claro y no
         # depende de interpretar el mensaje de la BD.
@@ -114,6 +127,7 @@ class UserService:
             username=username,
             email=email,
             full_name=full_name,
+            role=_directory_role(None, identity.is_dean),
             auth_provider=AUTH_PROVIDER_LDAP,
             last_login_at=_utcnow(),
         )
@@ -129,13 +143,15 @@ class UserService:
             if existing is None:
                 # No fue el username: el correo lo tomó otra cuenta en ese instante
                 raise EmailAlreadyRegisteredError("Ya existe una cuenta asociada a este correo institucional.")
-            return ProvisioningResult(user=cls._sync_existing(db, existing, email, full_name), created=False)
+            return ProvisioningResult(
+                user=cls._sync_existing(db, existing, email, full_name, identity.is_dean), created=False
+            )
 
         db.refresh(user)
         return ProvisioningResult(user=user, created=True)
 
     @classmethod
-    def _sync_existing(cls, db: Session, user: User, email: str, full_name: str) -> User:
+    def _sync_existing(cls, db: Session, user: User, email: str, full_name: str, is_dean: bool = False) -> User:
         if not user.is_active:
             raise InactiveAccountError("La cuenta está desactivada.")
 
@@ -148,6 +164,8 @@ class UserService:
 
         if full_name and user.full_name != full_name:
             user.full_name = full_name
+
+        user.role = _directory_role(user.role, is_dean)
 
         user.last_login_at = _utcnow()
         db.commit()

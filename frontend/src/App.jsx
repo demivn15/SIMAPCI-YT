@@ -59,11 +59,15 @@ export default function App() {
               <Route path="/docentes" element={<Deferred><ProfessorsDirectoryPage /></Deferred>} />
               <Route path="/docentes/:professorId" element={<Deferred><ProfessorProfilePage /></Deferred>} />
               <Route path="/colaboraciones" element={<Deferred><CollaborationsPage /></Deferred>} />
-              <Route path="/comparar" element={<Deferred><ComparePage /></Deferred>} />
               <Route path="/guia" element={<Deferred><IndicatorsGuidePage /></Deferred>} />
 
-              {/* Pestañas del profesor */}
-              <Route element={<ProtectedRoute allowedRoles={['professor']} />}>
+              {/* Solo el decano: comparar docentes (pedido del cliente) */}
+              <Route element={<ProtectedRoute allowedRoles={['dean']} />}>
+                <Route path="/comparar" element={<Deferred><ComparePage /></Deferred>} />
+              </Route>
+
+              {/* Pestañas del profesor (el decano también es profesor) */}
+              <Route element={<ProtectedRoute allowedRoles={['professor', 'dean']} />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
                 {/* El registro se abre como ventana sobre el inicio, como en el prototipo */}
                 <Route

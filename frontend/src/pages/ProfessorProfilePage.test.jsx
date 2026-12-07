@@ -10,7 +10,7 @@ import { currentUrl, metricsApi, notFoundError, renderRoute } from '../testing/a
 
 vi.mock('../services/api', () => ({ api: { get: vi.fn() } }));
 
-const renderPage = (path) => renderRoute(path, '/docentes/:professorId', <ProfessorProfilePage />);
+const renderPage = (path, options) => renderRoute(path, '/docentes/:professorId', <ProfessorProfilePage />, options);
 
 describe('ProfessorProfilePage', () => {
   beforeEach(() => {
@@ -36,9 +36,15 @@ describe('ProfessorProfilePage', () => {
     expect(within(coauthors).getByRole('link', { name: 'Ana Morales' })).toHaveAttribute('href', '/docentes/a');
     expect(screen.getByRole('group', { name: 'Red personal de Luis Paredes Ortega' })).toBeInTheDocument();
     expect(screen.getByText('España')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Comparar con otro docente/ })).toHaveAttribute('href', '/comparar?ids=l');
+    // «Comparar docentes» es solo del decano: sin esa sesión no aparece el enlace.
+    expect(screen.queryByRole('link', { name: /Comparar con otro docente/ })).not.toBeInTheDocument();
     // No hay enlace al catálogo por profesor: el catálogo aún no acepta ese filtro.
     expect(screen.queryByRole('link', { name: /Ver sus publicaciones/ })).not.toBeInTheDocument();
+  });
+
+  it('al decano le ofrece comparar con otro docente', async () => {
+    renderPage('/docentes/l', { authUser: { name: 'Decana Ruiz', role: 'dean' } });
+    expect(await screen.findByRole('link', { name: /Comparar con otro docente/ })).toHaveAttribute('href', '/comparar?ids=l');
   });
 
   it('responde «Profesor no encontrado» a un 404 sin filtros', async () => {
