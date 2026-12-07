@@ -1,94 +1,91 @@
 /**
- * Descarga de la información filtrada - HU11, T-HU11-01 (control y selector de formato) y
- * T-HU11-07 (integración con la vista filtrada y mensajes). Criterios CA31, CA32 y CA33.
+ * Control de descarga del catálogo filtrado - T-HU11-01 (PGPCECMC-83). HU11.
  *
- * Descarga exactamente lo que muestra el catálogo con los filtros actuales (mismos parámetros que
- * el listado). Si la vista está vacía no se ofrece la descarga (no se entrega un archivo vacío) y
- * cualquier problema del servidor se informa con su mensaje.
+ * - Descarga lo que coincide con los filtros activos de la URL (los mismos del listado), en el
+ *   formato elegido: CSV, Excel o PDF. El contenido lo arma el servicio (T-HU11-02 a T-HU11-07).
+ * - El botón se deshabilita mientras se prepara el archivo y cuando el listado no tiene
+ *   resultados (`disabled`), para no ofrecer un archivo vacío.
+ * - Los mensajes son propios y en español: nunca se muestra el texto que envía el backend.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Download } from 'lucide-react';
-import { downloadCatalog, errorDetail } from '../../services/catalogService';
+import { CATALOG_EXPORT_FORMATS, exportCatalog } from '../../services/catalogService';
+import { toCatalogParams } from '../../utils/catalogFilters';
 
-const DOWNLOAD_FORMATS = [
-  { value: 'csv', label: 'CSV' },
-  { value: 'xlsx', label: 'Excel' },
-  { value: 'pdf', label: 'PDF' },
-];
+const EXPORT_MESSAGES = Object.freeze({
+  empty: 'No hay productos para descargar con estos filtros.',
+  unavailable: 'La descarga todavía no está disponible. Inténtelo más adelante.',
+  too_large: 'Hay demasiados resultados para un solo archivo. Acote la búsqueda con los filtros.',
+  invalid: 'Alguno de los filtros aplicados no es válido. Revíselos e inténtelo de nuevo.',
+  failed: 'No se pudo generar el archivo. Inténtelo de nuevo en unos minutos.',
+});
 
-const formatLabel = (value) => DOWNLOAD_FORMATS.find((option) => option.value === value)?.label ?? value;
+export default function CatalogDownload({ filters, disabled = false, download = exportCatalog }) {
+  const ids = useId();
+  const [format, setFormat] = useState(CATALOG_EXPORT_FORMATS[0].value);
+  const [busy, setBusy] = useState(false);
+  // El resultado se recuerda junto con los filtros con que se pidió: si cambian, el mensaje
+  // anterior deja de mostrarse porque ya no describe lo que se ve.
+  const [result, setResult] = useState(null);
+  const filtersKey = toCatalogParams(filters).toString();
+  const visibleResult = result?.filtersKey === filtersKey ? result : null;
 
-function saveFile(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
-async function errorMessage(error) {
-  const status = error?.response?.status;
-  const detail = await errorDetail(error);
-  if (!error?.response) return 'No hay conexión con el servidor. Inténtelo de nuevo.';
-  if (status === 404) return detail ?? 'No hay productos que coincidan con los filtros; no se generó ningún archivo.';
-  if (status === 413) return detail ?? 'La vista tiene demasiados productos para una descarga. Agregue filtros.';
-  return detail ?? 'No se pudo generar el archivo. Inténtelo de nuevo en unos minutos.';
-}
-
-export default function CatalogDownload({ filters, total }) {
-  const [format, setFormat] = useState('csv');
-  const [state, setState] = useState({ status: 'idle' });
-  const isEmpty = total === 0;
-  const isBusy = state.status === 'loading';
-
-  const download = async () => {
-    if (isBusy || isEmpty) return;
-    setState({ status: 'loading' });
+  const handleDownload = async () => {
+    setBusy(true);
+    setResult(null);
     try {
-      const { blob, filename } = await downloadCatalog(filters, format);
-      if (!blob || blob.size === 0) throw new Error('empty');
-      saveFile(blob, filename);
-      setState({ status: 'done', message: `Se descargó el archivo ${formatLabel(format)} con ${total} productos.` });
+      const { filename } = await download(filters, format);
+      setResult({ filtersKey, kind: 'done', filename });
     } catch (error) {
-      setState({ status: 'error', message: error?.message === 'empty' ? 'El archivo llegó vacío; no se guardó. Inténtelo de nuevo.' : await errorMessage(error) });
+      setResult({ filtersKey, kind: error?.kind in EXPORT_MESSAGES ? error.kind : 'failed' });
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div className="catalog-download" aria-label="Descargar la vista filtrada" role="group">
-      <label htmlFor="catalog-download-format" className="catalog-download-label">
-        Descargar como
-      </label>
-      <select
-        id="catalog-download-format"
-        className="field-input"
-        value={format}
-        onChange={(event) => setFormat(event.target.value)}
-        disabled={isBusy}
-      >
-        {DOWNLOAD_FORMATS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <button type="button" className="btn btn-outline" onClick={download} aria-disabled={isBusy || isEmpty} disabled={isEmpty}>
-        <Download size={16} aria-hidden="true" />
-        {isBusy ? 'Generando…' : 'Descargar'}
-      </button>
-      {isEmpty && <p className="catalog-download-hint">No hay productos para descargar con estos filtros.</p>}
-      {state.status === 'done' && (
-        <p role="status" className="catalog-download-ok">
-          {state.message}
-        </p>
-      )}
-      {state.status === 'error' && (
-        <p role="alert" className="field-error">
-          {state.message}
-        </p>
+    <div className="catalog-download">
+      <div className="catalog-download-controls">
+        <label htmlFor={`${ids}-format`} className="field-label">
+          Formato de descarga
+        </label>
+        <select
+          id={`${ids}-format`}
+          className="field-input"
+          value={format}
+          onChange={(event) => setFormat(event.target.value)}
+          disabled={busy}
+        >
+          {CATALOG_EXPORT_FORMATS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={handleDownload}
+          disabled={disabled || busy}
+          aria-busy={busy}
+        >
+          <Download size={18} aria-hidden="true" />
+          {busy ? 'Preparando…' : 'Descargar'}
+        </button>
+      </div>
+
+      <div aria-live="polite">
+        {visibleResult?.kind === 'done' && (
+          <p className="catalog-download-done">Descarga lista: {visibleResult.filename}</p>
+        )}
+      </div>
+      {visibleResult && visibleResult.kind !== 'done' && (
+        <div
+          className={`notice ${visibleResult.kind === 'unavailable' ? 'notice-warning' : 'notice-error'} catalog-download-notice`}
+          role="alert"
+        >
+          {EXPORT_MESSAGES[visibleResult.kind]}
+        </div>
       )}
     </div>
   );

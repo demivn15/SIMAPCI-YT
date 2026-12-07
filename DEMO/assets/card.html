@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>SIMAPCI · tarjeta</title>
+<link rel="stylesheet" href="demo.css">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0f2a4a 0%, #1e4f8a 100%);
+    color: #fff; font-family: var(--demo-font);
+  }
+  .card { width: 1400px; }
+  .eyebrow { font-size: 26px; letter-spacing: .14em; text-transform: uppercase; color: #9cc3f0; margin-bottom: 28px; }
+  h1 { font-size: 84px; line-height: 1.08; margin: 0 0 30px; font-weight: 700; }
+  .hu { display: inline-block; font-size: 30px; padding: 10px 24px; border-radius: 999px;
+        background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); }
+  .sub { font-size: 34px; color: #d6e4f5; margin-top: 34px; line-height: 1.4; white-space: pre-line; }
+  .brand { position: fixed; left: 80px; bottom: 60px; font-size: 24px; color: #9cc3f0; letter-spacing: .08em; }
+  .bar { width: 120px; height: 8px; background: #4ea1ff; border-radius: 4px; margin-bottom: 40px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="bar"></div>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="title"></h1>
+    <span class="hu hidden" id="hu"></span>
+    <div class="sub hidden" id="sub"></div>
+  </main>
+  <div class="brand">SIMAPCI · ECMC Yachay Tech</div>
+  <script>
+    // Parámetros: title, hu, sub (admite \n), eyebrow
+    const params = new URLSearchParams(location.search);
+    const set = (id, value) => {
+      const el = document.getElementById(id);
+      if (!value) return;
+      el.textContent = value;
+      el.classList.remove('hidden');
+    };
+    set('eyebrow', params.get('eyebrow') ?? '');
+    set('title', params.get('title') ?? '');
+    set('hu', params.get('hu') ?? '');
+    set('sub', params.get('sub') ?? '');
+    document.title = params.get('title') ?? 'SIMAPCI';
+    document.body.dataset.ready = 'true';
+  </script>
+</body>
+</html>

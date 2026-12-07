@@ -1,101 +1,102 @@
 /**
- * Descarga de la vista filtrada - HU11, lado de la pantalla (T-HU11-01 y T-HU11-07).
- * PR-HU11-01 y PR-HU11-02: formato elegido, mismos filtros que el listado y mensajes de CA33.
+ * Control «Descargar» y selector de formato - T-HU11-01 (PGPCECMC-83). HU11.
  */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import CatalogDownload from './CatalogDownload';
-import { api } from '../../services/api';
-import { downloadCatalog } from '../../services/catalogService';
+import { CatalogExportError } from '../../services/catalogService';
+import { EMPTY_FILTERS } from '../../utils/catalogFilters';
 
-vi.mock('../../services/api', () => ({ api: { get: vi.fn() } }));
+const FILTERS = { ...EMPTY_FILTERS, type: 'publicacion', year_from: '2020' };
 
-const FILTROS = { q: '', type: 'publicacion', owner_id: '', year_from: '2022', year_to: '', research_line: 'Otra' };
-const errorHttp = (status, detail) =>
-  Object.assign(new Error(`HTTP ${status}`), {
-    response: { status, data: new Blob([JSON.stringify({ detail })], { type: 'application/json' }) },
-  });
-
-beforeEach(() => {
-  vi.mocked(api.get).mockReset();
-  globalThis.URL.createObjectURL = vi.fn(() => 'blob:archivo');
-  globalThis.URL.revokeObjectURL = vi.fn();
-});
-afterEach(() => vi.restoreAllMocks());
+function renderControl(props = {}) {
+  const download = props.download ?? vi.fn().mockResolvedValue({ filename: 'simapci-produccion-20261206.csv' });
+  const view = render(<CatalogDownload filters={FILTERS} download={download} {...props} />);
+  return { download, ...view };
+}
 
 describe('CatalogDownload', () => {
-  it('descarga en el formato elegido con los mismos filtros de la vista', async () => {
-    vi.mocked(api.get).mockResolvedValue({
-      data: new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
-      headers: { 'content-disposition': 'attachment; filename="produccion_ecmc_2026-12-06.pdf"' },
-    });
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    const user = userEvent.setup();
-    render(<CatalogDownload filters={FILTROS} total={12} />);
-
-    await user.selectOptions(screen.getByLabelText('Descargar como'), 'PDF');
-    await user.click(screen.getByRole('button', { name: /Descargar/ }));
-
-    expect(api.get).toHaveBeenCalledWith('/products/catalog/export', {
-      params: { format: 'pdf', type: 'publicacion', year_from: '2022', research_line: 'Otra' },
-      responseType: 'blob',
-    });
-    expect(await screen.findByRole('status')).toHaveTextContent('Se descargó el archivo PDF con 12 productos.');
-    expect(click).toHaveBeenCalledTimes(1);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:archivo');
+  it('el selector tiene etiqueta y ofrece CSV, Excel y PDF, con CSV por defecto', () => {
+    renderControl();
+    const selector = screen.getByLabelText('Formato de descarga');
+    expect(selector).toHaveValue('csv');
+    expect([...selector.options].map((option) => [option.value, option.text])).toEqual([
+      ['csv', 'CSV'],
+      ['xlsx', 'Excel (.xlsx)'],
+      ['pdf', 'PDF'],
+    ]);
   });
 
-  it('sin resultados no ofrece la descarga (no se entrega un archivo vacío)', () => {
-    render(<CatalogDownload filters={FILTROS} total={0} />);
-    expect(screen.getByRole('button', { name: /Descargar/ })).toBeDisabled();
-    expect(screen.getByText('No hay productos para descargar con estos filtros.')).toBeInTheDocument();
+  it('descarga con los filtros recibidos y el formato elegido', async () => {
+    const user = userEvent.setup();
+    const { download } = renderControl();
+    await user.selectOptions(screen.getByLabelText('Formato de descarga'), 'xlsx');
+    await user.click(screen.getByRole('button', { name: /descargar/i }));
+    expect(download).toHaveBeenCalledWith(FILTERS, 'xlsx');
+    expect(await screen.findByText('Descarga lista: simapci-produccion-20261206.csv')).toBeInTheDocument();
+  });
+
+  it('se usa con el teclado: Tab llega al selector y al botón, y Enter descarga', async () => {
+    const user = userEvent.setup();
+    const { download } = renderControl();
+    await user.tab();
+    expect(screen.getByLabelText('Formato de descarga')).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: /descargar/i })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(download).toHaveBeenCalledWith(FILTERS, 'csv');
+  });
+
+  it('se deshabilita cuando el listado no tiene resultados', () => {
+    renderControl({ disabled: true });
+    expect(screen.getByRole('button', { name: /descargar/i })).toBeDisabled();
+  });
+
+  it('se deshabilita mientras prepara el archivo', async () => {
+    const user = userEvent.setup();
+    let finish;
+    const download = vi.fn(() => new Promise((resolve) => (finish = resolve)));
+    renderControl({ download });
+    await user.click(screen.getByRole('button', { name: /descargar/i }));
+    const button = screen.getByRole('button', { name: /preparando/i });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByLabelText('Formato de descarga')).toBeDisabled();
+    finish({ filename: 'a.csv' });
+    expect(await screen.findByRole('button', { name: /descargar/i })).toBeEnabled();
   });
 
   it.each([
-    [404, 'No hay productos que coincidan con los filtros; no se generó ningún archivo.'],
-    [413, 'La vista tiene 6000 productos y el máximo por descarga es 5000. Agregue filtros para reducirla.'],
-    [500, 'No se pudo generar el archivo. Inténtelo de nuevo en unos minutos.'],
-  ])('muestra el mensaje del servidor ante un %i', async (status, detail) => {
-    vi.mocked(api.get).mockRejectedValue(errorHttp(status, detail));
+    ['empty', 'No hay productos para descargar con estos filtros.'],
+    ['unavailable', 'La descarga todavía no está disponible. Inténtelo más adelante.'],
+    ['too_large', 'Hay demasiados resultados para un solo archivo. Acote la búsqueda con los filtros.'],
+    ['invalid', 'Alguno de los filtros aplicados no es válido. Revíselos e inténtelo de nuevo.'],
+    ['failed', 'No se pudo generar el archivo. Inténtelo de nuevo en unos minutos.'],
+  ])('error «%s»: muestra su mensaje en español', async (kind, message) => {
     const user = userEvent.setup();
-    render(<CatalogDownload filters={FILTROS} total={3} />);
-
-    await user.click(screen.getByRole('button', { name: /Descargar/ }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(detail);
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    renderControl({ download: vi.fn().mockRejectedValue(new CatalogExportError(kind, 500)) });
+    await user.click(screen.getByRole('button', { name: /descargar/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
   });
 
-  it('un archivo que llega vacío no se guarda', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: new Blob([]), headers: {} });
+  it('nunca muestra el texto del backend: un error desconocido usa el mensaje genérico', async () => {
     const user = userEvent.setup();
-    render(<CatalogDownload filters={FILTROS} total={3} />);
-
-    await user.click(screen.getByRole('button', { name: /Descargar/ }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('El archivo llegó vacío; no se guardó.');
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    const raw = Object.assign(new Error('Traceback: sqlalchemy.exc.OperationalError'), { kind: 'otro' });
+    renderControl({ download: vi.fn().mockRejectedValue(raw) });
+    await user.click(screen.getByRole('button', { name: /descargar/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No se pudo generar el archivo.');
+    expect(alert).not.toHaveTextContent(/Traceback|sqlalchemy/);
   });
 
-  it('sin conexión lo dice', async () => {
-    vi.mocked(api.get).mockRejectedValue(new Error('Network Error'));
+  it('el mensaje de un intento anterior desaparece al cambiar los filtros', async () => {
     const user = userEvent.setup();
-    render(<CatalogDownload filters={FILTROS} total={3} />);
-
-    await user.click(screen.getByRole('button', { name: /Descargar/ }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión con el servidor.');
-  });
-});
-
-describe('downloadCatalog', () => {
-  it('usa el nombre que propone el servidor', async () => {
-    vi.mocked(api.get).mockResolvedValue({
-      data: new Blob(['a,b']),
-      headers: { 'content-disposition': 'attachment; filename="produccion_ecmc_2026-12-06.csv"' },
-    });
-    const { filename } = await downloadCatalog({ type: 'proyecto' }, 'csv');
-    expect(filename).toBe('produccion_ecmc_2026-12-06.csv');
+    const download = vi.fn().mockRejectedValue(new CatalogExportError('failed', 500));
+    const { rerender } = renderControl({ download });
+    await user.click(screen.getByRole('button', { name: /descargar/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    rerender(<CatalogDownload filters={{ ...FILTERS, type: 'proyecto' }} download={download} />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

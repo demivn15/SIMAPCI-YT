@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>SIMAPCI · pruebas automatizadas</title>
+<link rel="stylesheet" href="demo.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1220; color: #d7e0ea; font-family: var(--demo-font); }
+  header { height: 150px; display: flex; align-items: center; gap: 28px; padding: 0 48px; background: #111b2e;
+           border-bottom: 1px solid #23324d; }
+  header h1 { font-size: 34px; margin: 0 24px 0 0; color: #fff; white-space: nowrap; }
+  .total { flex: 1; padding: 16px 20px; border-radius: 10px; background: #16233b; border-left: 6px solid #4ea1ff; }
+  .total.fail { border-left-color: #f2a33a; }
+  .total b { display: block; font-size: 20px; color: #9cc3f0; margin-bottom: 6px; letter-spacing: .02em; }
+  .total span { font-family: var(--demo-mono); font-size: 18px; color: #fff; white-space: pre-wrap; }
+  main { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; padding: 18px 24px 24px; height: calc(100% - 262px); }
+  section { display: flex; flex-direction: column; min-height: 0; border: 1px solid #23324d; border-radius: 10px; background: #0d1626; }
+  section h2 { margin: 0; padding: 12px 16px; font-size: 19px; font-family: var(--demo-mono); color: #9cc3f0;
+               border-bottom: 1px solid #23324d; background: #111b2e; border-radius: 10px 10px 0 0; }
+  pre { margin: 0; padding: 14px 16px; overflow: hidden; flex: 1; font: 14px/1.45 var(--demo-mono); white-space: pre-wrap;
+        word-break: break-word; }
+  .ok { color: #7ee2a8; } .bad { color: #ff8f8f; } .dim { color: #7f8ea3; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Pruebas automatizadas</h1>
+    <div class="total" id="t-backend"><b>Backend · pytest -q</b><span></span></div>
+    <div class="total" id="t-frontend"><b>Frontend · npx vitest run</b><span></span></div>
+    <div class="total" id="t-e2e"><b>E2E · Playwright (este video)</b><span></span></div>
+  </header>
+  <main>
+    <section><h2>$ pytest -q</h2><pre id="backend"></pre></section>
+    <section><h2>$ npx vitest run</h2><pre id="frontend"></pre></section>
+    <section><h2>$ npx playwright test</h2><pre id="e2e"></pre></section>
+  </main>
+  <script>
+    // La salida llega tal cual desde la escena 13 (DEMO/e2e/13-pruebas.spec.ts). Solo se colorea.
+    const escape = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+    const colorize = (line) => {
+      const safe = escape(line);
+      if (/\b(failed|FAIL|✘|×)\b|✘|×/.test(line)) return `<span class="bad">${safe}</span>`;
+      if (/\bpassed\b|✓|PASS/.test(line)) return `<span class="ok">${safe}</span>`;
+      return safe;
+    };
+    window.renderOutputs = ({ outputs, totals, scrollMs }) => {
+      for (const key of ['backend', 'frontend', 'e2e']) {
+        const pre = document.getElementById(key);
+        pre.innerHTML = outputs[key].split('\n').map(colorize).join('\n');
+        const total = document.getElementById(`t-${key}`);
+        total.querySelector('span').textContent = totals[key].text;
+        total.classList.toggle('fail', !totals[key].ok);
+      }
+      // Desplazamiento automático y simultáneo hasta el final de cada salida
+      const started = performance.now();
+      const step = (now) => {
+        const progress = Math.min(1, (now - started) / scrollMs);
+        for (const key of ['backend', 'frontend', 'e2e']) {
+          const pre = document.getElementById(key);
+          pre.scrollTop = (pre.scrollHeight - pre.clientHeight) * progress;
+        }
+        if (progress < 1) requestAnimationFrame(step);
+        else document.body.dataset.scrolled = 'true';
+      };
+      requestAnimationFrame(step);
+      document.body.dataset.ready = 'true';
+    };
+  </script>
+</body>
+</html>
