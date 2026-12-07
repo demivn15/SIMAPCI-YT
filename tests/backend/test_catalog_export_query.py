@@ -237,5 +237,5 @@ def test_superar_el_tope_de_filas_se_informa_en_vez_de_recortar(db_session, cata
     ids=["tipo inválido", "texto largo", "año inválido", "profesor largo"],
 )
 def test_los_filtros_compartidos_conservan_sus_validaciones(publico, params):
-    """Las validaciones se movieron a la dependencia `catalog_criteria` sin cambiar: 422 igual que antes."""
+    """Las validaciones se movieron a los tipos compartidos (CatalogQ, CatalogType…) sin cambiar: 422 igual que antes."""
     assert publico.get(CATALOG_URL, params=params).status_code == 422
