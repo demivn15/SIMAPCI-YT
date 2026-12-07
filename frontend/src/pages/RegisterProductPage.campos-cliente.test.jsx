@@ -2,10 +2,12 @@
  * Cambios pedidos por el cliente en el registro manual (migración 0008):
  * «Obra de relevancia» con subtipo y datos de la edición, línea de investigación «Otra» con
  * texto libre, tipo de investigación, afiliación, cuartil y citas, y formato de proyecto.
+ * El formato de proyecto sigue el formulario oficial de inicio de proyectos (migración 0010) y el
+ * tipo de investigación usa la lista oficial.
  *
  * El backend se simula con vi.mock; lo que se verifica es lo que el formulario envía.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,7 +61,7 @@ describe('Obra de relevancia', () => {
     await datosBasicos(usuario);
     await usuario.selectOptions(campo(/^Línea de investigación/), 'Inteligencia artificial');
     await usuario.selectOptions(campo(/^Tipo de obra/), 'Capítulo de libro');
-    await usuario.selectOptions(campo(/^Tipo de investigación/), 'Revisión sistemática');
+    await usuario.selectOptions(campo(/^Tipo de investigación/), 'Básica');
     await usuario.selectOptions(campo(/^Tipo de afiliación/), 'Yachay Tech y otra institución');
     await usuario.type(campo(/^Casa editorial/), 'Springer');
     await usuario.type(campo(/^ISSN o ISBN/), '2194-5357');
@@ -76,7 +78,7 @@ describe('Obra de relevancia', () => {
       expect.objectContaining({
         type: 'publicacion',
         work_type: 'capitulo_libro',
-        research_type: 'revision_sistematica',
+        research_type: 'basica',
         affiliation_type: 'yachay_y_otra',
         publisher: 'Springer',
         issn: '2194-5357',
@@ -134,17 +136,34 @@ describe('Línea de investigación «Otra»', () => {
   });
 });
 
-describe('Formato de proyecto', () => {
-  it('envía investigador principal, fin previsto y financiamiento, sin campos de obra', async () => {
+// Las fechas se escriben con fireEvent: el selector de fecha del navegador no se teclea.
+const fecha = (nombre, valor) => fireEvent.change(campo(nombre), { target: { value: valor } });
+
+async function proyectoBasico(usuario, autores = 'María García') {
+  await datosBasicos(usuario, { autores });
+  await usuario.selectOptions(campo(/^Línea de investigación/), 'Computación científica');
+  await usuario.type(campo(/^Código institucional/), 'ECMC-INV-2025-02');
+}
+
+describe('Formato de proyecto (formulario oficial de inicio de proyectos)', () => {
+  it('envía director, grupo, fechas, red, enfoque intercultural, CINE, integrantes y financiamiento', async () => {
     const usuario = renderizar('/products/new?tipo=proyecto');
-    await datosBasicos(usuario, { autores: 'María García, Luis Torres' });
-    await usuario.selectOptions(campo(/^Línea de investigación/), 'Computación científica');
-    await usuario.type(campo(/^Código institucional/), 'ECMC-INV-2025-02');
-    await usuario.type(campo(/^Investigador principal/), 'María García');
-    await usuario.type(campo(/^Fin previsto/), '2027');
+    await proyectoBasico(usuario, 'María García, Luis Torres');
+    await usuario.type(campo(/^Director del proyecto/), 'María García');
+    await usuario.selectOptions(campo(/^Grupo de investigación/), 'Data Science and Analytics – DataScienceYT');
+    fecha(/^Fecha de inicio/, '2025-03-01');
+    fecha(/^Fecha de fin prevista/, '2026-08-31');
+    await usuario.selectOptions(campo(/^¿Está asociado a una red/), 'Sí');
+    await usuario.type(campo(/^Describe la red/), 'Red CEDIA (nacional)');
+    await usuario.selectOptions(campo(/^¿Incorpora un enfoque intercultural/), 'No');
+    await usuario.selectOptions(campo(/^Campo detallado/), 'Ciencias computacionales');
+    await usuario.selectOptions(campo('Rol de María García'), 'Director');
+    await usuario.selectOptions(campo('Rol de Luis Torres'), 'Estudiante de pregrado');
+    await usuario.type(campo('Institución de Luis Torres'), 'Yachay Tech');
     await usuario.selectOptions(campo(/^Financiamiento/), 'Externo');
     await usuario.type(campo(/^Entidad financiadora/), 'SENESCYT');
 
+    expect(screen.getByText('Duración del proyecto: 18 meses.')).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Tipo de obra/)).not.toBeInTheDocument();
     await usuario.click(guardar());
 
@@ -152,8 +171,20 @@ describe('Formato de proyecto', () => {
     expect(createProduct).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'proyecto',
+        year: 2025,
         principal_investigator: 'María García',
-        end_year: 2027,
+        research_group: 'Data Science and Analytics – DataScienceYT',
+        start_date: '2025-03-01',
+        end_date: '2026-08-31',
+        in_network: true,
+        network_description: 'Red CEDIA (nacional)',
+        intercultural_approach: false,
+        intercultural_description: null,
+        cine_field: 'Ciencias computacionales',
+        members: [
+          { name: 'María García', role: 'Director', institution: null },
+          { name: 'Luis Torres', role: 'Estudiante de pregrado', institution: 'Yachay Tech' },
+        ],
         funding_type: 'externo',
         funding_entity: 'SENESCYT',
         work_type: null,
@@ -163,16 +194,86 @@ describe('Formato de proyecto', () => {
     );
   });
 
-  it('no guarda un proyecto que termina antes de empezar', async () => {
+  it('sin completar el formato, el proyecto se registra como antes', async () => {
     const usuario = renderizar('/products/new?tipo=proyecto');
-    await datosBasicos(usuario);
-    await usuario.selectOptions(campo(/^Línea de investigación/), 'Computación científica');
-    await usuario.type(campo(/^Código institucional/), 'ECMC-INV-2025-03');
-    await usuario.type(campo(/^Fin previsto/), '2020');
+    await proyectoBasico(usuario);
 
     await usuario.click(guardar());
 
-    expect(await screen.findByText('El proyecto no puede terminar antes de empezar.')).toBeInTheDocument();
+    await waitFor(() => expect(createProduct).toHaveBeenCalledTimes(1));
+    expect(createProduct).toHaveBeenCalledWith(
+      expect.objectContaining({
+        research_group: null,
+        start_date: null,
+        end_date: null,
+        in_network: null,
+        cine_field: null,
+        members: null,
+      }),
+    );
+  });
+
+  it('la fecha de inicio pone el año de inicio', async () => {
+    const usuario = renderizar('/products/new?tipo=proyecto');
+    await proyectoBasico(usuario);
+
+    fecha(/^Fecha de inicio/, '2026-02-01');
+
+    expect(campo(/^Año de inicio/)).toHaveValue('2026');
+  });
+
+  it.each([
+    ['2025-06-01', '2025-01-01', 'La fecha de fin no puede ser anterior a la de inicio.'],
+    ['2025-01-01', '2025-04-01', 'El proyecto debe durar entre 6 y 24 meses (ahora: 3).'],
+    ['2025-01-01', '2027-06-01', 'El proyecto debe durar entre 6 y 24 meses (ahora: 29).'],
+  ])('no guarda un proyecto del %s al %s', async (inicio, fin, mensaje) => {
+    const usuario = renderizar('/products/new?tipo=proyecto');
+    await proyectoBasico(usuario);
+    fecha(/^Fecha de inicio/, inicio);
+    fecha(/^Fecha de fin prevista/, fin);
+
+    await usuario.click(guardar());
+
+    expect(await screen.findByText(mensaje)).toBeInTheDocument();
     expect(createProduct).not.toHaveBeenCalled();
+  });
+
+  it('exige describir la red y el enfoque intercultural cuando se marca «Sí»', async () => {
+    const usuario = renderizar('/products/new?tipo=proyecto');
+    await proyectoBasico(usuario);
+    await usuario.selectOptions(campo(/^¿Está asociado a una red/), 'Sí');
+    await usuario.selectOptions(campo(/^¿Incorpora un enfoque intercultural/), 'Sí');
+
+    await usuario.click(guardar());
+
+    expect(await screen.findByText('Describe la red a la que está asociado el proyecto.')).toBeInTheDocument();
+    expect(screen.getByText('Detalla cómo se incorpora el enfoque intercultural.')).toBeInTheDocument();
+    expect(createProduct).not.toHaveBeenCalled();
+  });
+
+  it('el resumen del proyecto tiene como máximo 200 palabras', async () => {
+    const usuario = renderizar('/products/new?tipo=proyecto');
+    await proyectoBasico(usuario);
+    fireEvent.change(campo(/^Resumen/), { target: { value: Array(201).fill('palabra').join(' ') } });
+
+    expect(screen.getByText('Máximo 200 palabras (201 escritas).')).toBeInTheDocument();
+    await usuario.click(guardar());
+
+    expect(await screen.findByText('El resumen del proyecto tiene como máximo 200 palabras.')).toBeInTheDocument();
+    expect(createProduct).not.toHaveBeenCalled();
+  });
+
+  it('usa la lista oficial de tipo de investigación', () => {
+    renderizar('/products/new?tipo=proyecto');
+
+    const opciones = [...campo(/^Tipo de investigación/).options].map((opcion) => opcion.textContent);
+    expect(opciones).toEqual([
+      'Sin especificar',
+      'Aplicada',
+      'Básica',
+      'Desarrollo experimental',
+      'Innovación tecnológica',
+      'Formativa',
+    ]);
   });
 });

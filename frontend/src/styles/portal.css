@@ -888,10 +888,37 @@ body {
   gap: 16px;
 }
 
+/* Integrantes del proyecto con su rol (formulario de inicio de proyectos) */
+.project-members {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+}
+
+.project-members .field-hint {
+  margin: 0;
+}
+
+.project-member {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.project-member-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 600px) {
   .grid-2,
   .grid-3,
-  .grid-year {
+  .grid-year,
+  .project-member {
     grid-template-columns: 1fr;
   }
 

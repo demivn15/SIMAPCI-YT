@@ -5,18 +5,19 @@ supporting manual submission, ORCID imports, and council review tracking (T-HU03
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from app.db.base import Base
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 # Catálogos de los campos pedidos por el cliente (migración 0008). Se validan en la API
 # (app/schemas/product.py); las etiquetas en español viven en el frontend (constants/products.js).
 # Subtipo de una «obra de relevancia» (type='publicacion'): artículo, capítulo de libro, proceedings…
 WORK_TYPES = ("articulo", "articulo_revision", "capitulo_libro", "proceedings", "libro", "editorial")
-# Tipo de investigación según su método.
-RESEARCH_TYPES = ("teorica", "empirica", "revision_sistematica", "desarrollo_tecnologico", "estudio_caso", "mixta")
+# Tipo de investigación: lista oficial del formulario de proyectos de la Dirección de
+# Investigación (migración 0010), para obras y proyectos.
+RESEARCH_TYPES = ("aplicada", "basica", "desarrollo_experimental", "innovacion_tecnologica", "formativa")
 # Afiliación de la obra respecto de Yachay Tech.
 AFFILIATION_TYPES = ("solo_yachay", "yachay_y_otra", "otra_institucion", "no_verificable")
 YACHAY_AFFILIATION_TYPES = ("solo_yachay", "yachay_y_otra")
@@ -83,6 +84,18 @@ class Product(Base):
     end_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     funding_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     funding_entity: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Formulario de registro de inicio de proyectos (0010). Listas en app/models/project_format.py.
+    research_group: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    in_network: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    network_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    intercultural_approach: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    intercultural_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cine_field: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Integrantes con su rol: [{"name", "role", "institution"}]. Sin cédula ni correo, porque el
+    # detalle del proyecto es público.
+    members: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
 
     # Estado del flujo de consolidación (CA34, CA35, CA36)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="cargado", server_default="cargado")
