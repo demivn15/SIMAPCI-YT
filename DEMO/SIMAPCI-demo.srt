@@ -1,0 +1,195 @@
+1
+00:00:00,050 --> 00:00:03,250
+SIMAPCI — Sistema de Producción Científica · ECMC · Yachay Tech
+
+2
+00:00:03,350 --> 00:00:09,093
+Dashboard de la Escuela · HU09 · HU10
+
+3
+00:00:09,143 --> 00:00:12,668
+Indicadores de la Escuela calculados desde la base (1.015 obras verificadas)
+
+4
+00:00:12,718 --> 00:00:15,759
+Evolución anual de las publicaciones, por cuartil SJR
+
+5
+00:00:15,809 --> 00:00:19,075
+Citas por año de publicación (OpenAlex)
+
+6
+00:00:19,125 --> 00:00:24,050
+Obras, citas e índice h de cada profesor
+
+7
+00:00:24,150 --> 00:00:27,073
+Catálogo público y filtros · HU05 · HU06
+
+8
+00:00:27,123 --> 00:00:28,291
+HU05: catálogo público, sin iniciar sesión
+
+9
+00:00:28,341 --> 00:00:33,952
+CA16: los filtros se combinan (tipo, profesor y periodo)
+
+10
+00:00:34,002 --> 00:00:38,225
+Los filtros activos quedan a la vista y se pueden quitar uno a uno
+
+11
+00:00:38,275 --> 00:00:41,476
+Sin resultados: el catálogo lo dice y ofrece limpiar los filtros
+
+12
+00:00:41,526 --> 00:00:48,417
+Detalle de una obra del catálogo
+
+13
+00:00:48,517 --> 00:00:53,386
+Redes de colaboración · HU09
+
+14
+00:00:53,436 --> 00:00:59,062
+Red de coautoría: cada nodo es un profesor; el tamaño, sus obras
+
+15
+00:00:59,112 --> 00:01:02,551
+Color por departamento: Computación, Matemáticas y Desarrollo Humano
+
+16
+00:01:02,651 --> 00:01:06,670
+Inicio de sesión del profesor · HU01 · HU02
+
+17
+00:01:06,720 --> 00:01:16,495
+Usuario del LDAP de prueba, grupo de profesores (admin_staff)
+
+18
+00:01:16,545 --> 00:01:22,551
+Primer acceso: el perfil se creó con los datos de LDAP y llega a «Mi panel»
+
+19
+00:01:22,651 --> 00:01:26,466
+Registro con autocompletado por DOI · HU03
+
+20
+00:01:26,516 --> 00:01:34,441
+DOI que no está en la base: 10.1038/nature14539
+
+21
+00:01:34,491 --> 00:01:43,883
+CA07: los campos llegan de Crossref marcados como «Precargado» y siguen editables
+
+22
+00:01:43,933 --> 00:01:47,338
+El profesor completa la línea de investigación y guarda
+
+23
+00:01:47,388 --> 00:01:52,785
+Guardado con estado «cargado»: queda a la espera del Revisor
+
+24
+00:01:52,885 --> 00:01:56,037
+Validación de duplicados · HU07
+
+25
+00:01:56,087 --> 00:02:05,655
+Se intenta registrar otra vez 10.1038/nature14539
+
+26
+00:02:05,705 --> 00:02:11,285
+CA19 y CA20: se verifica antes de guardar y no se duplica
+
+27
+00:02:11,385 --> 00:02:15,095
+Proyecto desde un PDF · HU04
+
+28
+00:02:15,145 --> 00:02:17,944
+Se sube la portada de un proyecto en PDF
+
+29
+00:02:17,994 --> 00:02:33,752
+CA10 y CA12: campos extraídos de la portada, marcados y editables
+
+30
+00:02:33,852 --> 00:02:38,597
+Revisión del Revisor · HU12
+
+31
+00:02:38,647 --> 00:02:52,256
+El Revisor aún no tiene pantalla: se usa la API real desde Swagger UI
+
+32
+00:02:52,306 --> 00:03:01,163
+Cola de revisión: «Deep learning» está en estado «cargado»
+
+33
+00:03:01,213 --> 00:03:03,084
+CA36: el Revisor aprueba el producto (decision = «verificado»)
+
+34
+00:03:03,134 --> 00:03:07,086
+Queda «verificado», con el Revisor y la fecha; el profesor recibe una notificación
+
+35
+00:03:07,186 --> 00:03:11,985
+Notificación al profesor · HU08
+
+36
+00:03:12,035 --> 00:03:25,514
+El profesor (hermes) inicia sesión y consulta sus notificaciones
+
+37
+00:03:25,564 --> 00:03:29,420
+CA23: aviso no leído «Producto aprobado» (producto verificado)
+
+38
+00:03:29,520 --> 00:03:32,365
+El producto llega al catálogo · HU12
+
+39
+00:03:32,415 --> 00:03:41,220
+CA36: tras la aprobación, el catálogo pasa de 1015 a 1016 productos
+
+40
+00:03:41,320 --> 00:03:44,057
+Vista del Decano · Rol Decano
+
+41
+00:03:44,107 --> 00:03:54,187
+El decano entra con LDAP (grupo ship_crew)
+
+42
+00:03:54,237 --> 00:04:01,622
+Solo el Decano ve «Comparar docentes»
+
+43
+00:04:01,672 --> 00:04:05,020
+Indicadores de dos profesores lado a lado
+
+44
+00:04:05,120 --> 00:04:08,034
+Descarga filtrada · HU11
+
+45
+00:04:08,084 --> 00:04:10,719
+Formato de descarga y botón «Descargar», con los filtros aplicados
+
+46
+00:04:10,769 --> 00:04:15,187
+Estado real: el backend aún no publica la exportación; la pantalla lo avisa
+
+47
+00:04:15,287 --> 00:04:17,684
+Pruebas automatizadas · Requisitos no funcionales
+
+48
+00:04:17,734 --> 00:04:30,054
+Backend, frontend y E2E: la salida tal como la dieron las suites al generar este video
+
+49
+00:04:30,154 --> 00:04:35,021
+Gracias · github.com/demivn15/SIMAPCI-YT
