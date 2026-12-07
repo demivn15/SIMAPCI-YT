@@ -1,0 +1,19 @@
+{
+  "name": "simapci-demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Video demo de SIMAPCI generado con Playwright: escenas E2E grabadas y unidas con ffmpeg",
+  "type": "module",
+  "scripts": {
+    "prepare-db": "node scripts/run-python.mjs scripts/prepare_demo_db.py",
+    "capture-tests": "node scripts/capture-test-output.mjs",
+    "scenes": "playwright test",
+    "build-video": "node scripts/build-video.mjs",
+    "demo": "node scripts/demo.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "ffmpeg-static": "^5.2.0",
+    "ffprobe-static": "^3.1.0"
+  }
+}
