@@ -41,6 +41,36 @@ export async function listCatalogProfessors() {
   return data;
 }
 
+/** Nombre del archivo que propone el servidor (Content-Disposition), o uno por defecto. */
+function filenameFrom(headers, format) {
+  const match = /filename="?([^";]+)"?/i.exec(headers?.['content-disposition'] ?? '');
+  return match ? match[1] : `produccion_ecmc.${format}`;
+}
+
+/** Mensaje del servidor dentro de una respuesta de error que llegó como Blob (descargas). */
+export async function errorDetail(error) {
+  const data = error?.response?.data;
+  try {
+    const text = data instanceof Blob ? await data.text() : null;
+    return text ? JSON.parse(text).detail ?? null : (data?.detail ?? null);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Descarga la vista filtrada del catálogo en CSV, Excel o PDF - HU11 (CA31 a CA33).
+ * Envía los mismos filtros que el listado (HU06). Devuelve { blob, filename }.
+ */
+export async function downloadCatalog(filters = {}, format = 'csv') {
+  const params = { format };
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params[key] = value;
+  }
+  const response = await api.get('/products/catalog/export', { params, responseType: 'blob' });
+  return { blob: response.data, filename: filenameFrom(response.headers, format) };
+}
+
 /** Si la persona con sesión puede cambiar la línea de una obra publicada: { editable, research_line }. */
 export async function getResearchLinePermission(id) {
   const { data } = await api.get(`/products/${encodeURIComponent(id)}/research-line`);

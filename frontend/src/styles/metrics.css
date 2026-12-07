@@ -559,3 +559,10 @@
     transition: none;
   }
 }
+
+/* HU09: resumen por profesor en el inicio, con desplazamiento propio */
+.metrics-summary-scroll {
+  max-height: 26rem;
+  overflow-y: auto;
+}
+

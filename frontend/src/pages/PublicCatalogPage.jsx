@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, SearchX } from 'lucide-react';
 import CatalogFilters from '../components/catalog/CatalogFilters';
 import CatalogList from '../components/catalog/CatalogList';
+import CatalogDownload from '../components/catalog/CatalogDownload';
 import {
   CATALOG_PAGE_SIZE,
   getCatalogYearRange,
@@ -131,9 +132,13 @@ export default function PublicCatalogPage() {
       />
 
       <div className="catalog-results">
-        <p ref={resultsRef} tabIndex={-1} className="catalog-count" aria-live="polite">
-          {hasCurrentData ? resultCountLabel(data.total) : ''}
-        </p>
+        <div className="catalog-results-head">
+          <p ref={resultsRef} tabIndex={-1} className="catalog-count" aria-live="polite">
+            {hasCurrentData ? resultCountLabel(data.total) : ''}
+          </p>
+          {/* HU11: descarga de la vista filtrada */}
+          {hasCurrentData && <CatalogDownload filters={filters} total={data.total} />}
+        </div>
 
         {(productsQuery.isPending || productsQuery.isPlaceholderData) && (
           <div className="catalog-loading" role="status">

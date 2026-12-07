@@ -91,7 +91,9 @@ def test_timeline_groups_by_year_and_quartile(school):
 
 def test_professors_credit_coauthorship_and_skip_professors_without_products(school):
     items = {i["full_name"]: i for i in client.get("/api/v1/metrics/professors").json()["items"]}
-    assert set(items) == {"Ana Morales", "Luis Paredes"}
+    # CA27: el profesor sin obras también aparece, con sus métricas en cero.
+    assert set(items) == {"Ana Morales", "Luis Paredes", "Eva Ruiz"}
+    assert (items["Eva Ruiz"]["products"], items["Eva Ruiz"]["citations"], items["Eva Ruiz"]["h_index"]) == (0, 0, 0)
     assert (items["Ana Morales"]["products"], items["Ana Morales"]["citations"], items["Ana Morales"]["h_index"]) == (2, 13, 2)
     # Luis es coautor de «A» (dueña: Ana): la obra también cuenta para él.
     assert (items["Luis Paredes"]["products"], items["Luis Paredes"]["citations"], items["Luis Paredes"]["h_index"]) == (3, 10, 1)

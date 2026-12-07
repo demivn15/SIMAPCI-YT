@@ -58,7 +58,9 @@ describe('PublicMetricsPage (Inicio)', () => {
   it('ignora valores de filtros que no existen', async () => {
     renderPage('/inicio?quartile=Q9&affiliation=todas&department=Física&year_from=20x4');
     await screen.findByText('Índice h de la Escuela');
-    expect(api.get).toHaveBeenLastCalledWith('/metrics/collaboration', undefined);
+    // Ninguna consulta lleva los filtros inválidos (el inicio ahora también pide /metrics/professors, HU09).
+    expect(api.get).toHaveBeenCalledWith('/metrics/collaboration', undefined);
+    expect(api.get).toHaveBeenLastCalledWith('/metrics/professors', undefined);
     expect(screen.getByText('Sin filtros: toda la producción verificada.')).toBeInTheDocument();
   });
 

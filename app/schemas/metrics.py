@@ -79,12 +79,13 @@ class ProfessorMetrics(BaseModel):
     Q3: int
     Q4: int
     sin_cuartil: int
-    first_year: int
-    last_year: int
-    main_research_line: str
+    # Sin obras (CA27): periodo, línea, intermediación y comunidad quedan en null.
+    first_year: int | None
+    last_year: int | None
+    main_research_line: str | None
     coauthored_in_school: int
     betweenness: float | None = Field(description="Intermediación normalizada en la red de coautoría")
-    community: int
+    community: int | None
 
 
 class ProfessorMetricsResponse(BaseModel):

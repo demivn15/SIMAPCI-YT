@@ -2,7 +2,10 @@
 File: app/api/v1/products.py
 Description: API router for managing scientific products, ORCID imports, and council reviews (HU03, HU12).
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import logging
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from typing import List, Literal
 
@@ -16,6 +19,7 @@ from app.schemas.catalog import (
     CatalogYearRangeResponse,
 )
 from app.schemas.product import (
+    OTHER_RESEARCH_LINE,
     OrcidItemImport,
     ProductCreate,
     ProductExistenceResponse,
@@ -32,6 +36,7 @@ from app.services.catalog_service import (
     list_catalog,
     list_catalog_professors,
 )
+from app.services import export_service
 from app.services.product_identity_service import find_existing_product
 from app.utils.identifiers import is_valid_doi, normalize_doi
 from app.services.product_service import (
@@ -43,6 +48,7 @@ from app.services.product_service import (
 )
 
 router = APIRouter(prefix="/products", tags=["Products"])
+logger = logging.getLogger(__name__)
 
 # Cambiar la línea de una obra publicada: un autor (profesor) o el Revisor.
 get_line_editor = require_roles("professor", "dean", "reviewer")
@@ -149,6 +155,79 @@ def get_catalog_professors(db: Session = Depends(get_db)):
 def get_catalog_years(db: Session = Depends(get_db)):
     """Primer y último año con producción publicada, para el filtro de periodo (HU06, D-17)."""
     return catalog_year_range(db)
+
+
+def _export_context(db: Session, filters: CatalogCriteria, when: datetime) -> export_service.ExportContext:
+    """Título del archivo y los filtros aplicados, en palabras (van en el PDF y en el Excel)."""
+    lines = []
+    owner_name = None
+    if filters.q:
+        lines.append(f"Texto: «{filters.q}»")
+    if filters.product_type:
+        lines.append(f"Tipo: {export_service.TYPE_LABELS.get(filters.product_type, filters.product_type)}")
+    if filters.owner_id:
+        owner = db.get(User, filters.owner_id)
+        owner_name = owner.full_name if owner else None
+        lines.append(f"Profesor: {owner_name or 'seleccionado'}")
+    if filters.year_from or filters.year_to:
+        lines.append(f"Periodo: {filters.year_from or 'inicio'}–{filters.year_to or 'hoy'}")
+    if filters.research_line:
+        line = "Otras líneas" if filters.research_line == OTHER_RESEARCH_LINE else filters.research_line
+        lines.append(f"Línea: {line}")
+    title = f"Historial de producción de {owner_name}" if owner_name else "Producción científica de la ECMC"
+    return export_service.ExportContext(title=title, filters=lines, generated_at=when)
+
+
+@router.get("/catalog/export", status_code=status.HTTP_200_OK)
+def export_filtered_catalog(
+    format: Literal["csv", "xlsx", "pdf"] = Query(..., description="Formato del archivo: csv, xlsx o pdf"),
+    q: str | None = Query(default=None, max_length=120),
+    type: Literal["publicacion", "proyecto"] | None = Query(default=None),
+    owner_id: str | None = Query(default=None, max_length=36),
+    year_from: int | None = Query(default=None, ge=1, le=9999),
+    year_to: int | None = Query(default=None, ge=1, le=9999),
+    research_line: str | None = Query(default=None, max_length=255),
+    db: Session = Depends(get_db),
+):
+    """
+    Descarga de la vista filtrada del catálogo en CSV, Excel o PDF - HU11 (CA31, CA32, CA33).
+
+    Usa los mismos filtros que GET /catalog (HU06), así que el archivo trae exactamente los
+    productos de la vista. 404 si no hay resultados, 413 si son demasiados y 500 con un mensaje
+    claro si la generación falla: nunca se entrega un archivo vacío o a medias.
+    """
+    filters = CatalogCriteria(
+        q=q, product_type=type, owner_id=owner_id, year_from=year_from, year_to=year_to, research_line=research_line,
+    )
+    total = count_catalog(db, filters)
+    if total == 0:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No hay productos que coincidan con los filtros; no se generó ningún archivo.",
+        )
+    if total > export_service.MAX_EXPORT_ROWS:
+        raise HTTPException(
+            status_code=413,  # contenido demasiado grande (CA33, T-HU11-06)
+            detail=f"La vista tiene {total} productos y el máximo por descarga es "
+                   f"{export_service.MAX_EXPORT_ROWS}. Agregue filtros para reducirla.",
+        )
+
+    when = datetime.now()
+    products = list_catalog(db, limit=total, offset=0, filters=filters)
+    try:
+        content = export_service.generate(format, products, _export_context(db, filters, when))
+    except Exception:
+        logger.exception("No se pudo generar la descarga en %s", format)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo generar el archivo. Inténtelo de nuevo en unos minutos.",
+        )
+    media_type, _ = export_service.FORMATS[format]
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{export_service.filename(format, when)}"'},
+    )
 
 
 @router.get("/catalog/{product_id}", response_model=CatalogProductResponse, status_code=status.HTTP_200_OK)

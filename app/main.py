@@ -24,6 +24,7 @@ app.add_middleware(
     allow_credentials=True,                        # MANDATORY for cookies to travel cross-port
     allow_methods=["*"],                           # Allows all methods (GET, POST, OPTIONS, etc.)
     allow_headers=["*"],                           # Allows all headers (Content-Type, Authorization, etc.)
+    expose_headers=["Content-Disposition"],        # HU11: el navegador puede leer el nombre del archivo descargado
 )
 
 # Include authentication routes

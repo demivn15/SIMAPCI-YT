@@ -587,3 +587,45 @@
   justify-content: flex-end;
 }
 
+/* HU11: descarga de la vista filtrada */
+.catalog-results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.catalog-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.catalog-download .field-input {
+  width: auto;
+  min-width: 7rem;
+}
+
+.catalog-download-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.catalog-download-hint,
+.catalog-download-ok {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted, #6b6b6b);
+  text-align: right;
+}
+
+.catalog-download .field-error {
+  flex-basis: 100%;
+  text-align: right;
+}
+

@@ -16,3 +16,5 @@ sqlalchemy>=2.0
 uvicorn
 pdfplumber
 networkx==3.7
+openpyxl>=3.1        # HU11: descarga en Excel
+fpdf2>=2.7           # HU11: descarga en PDF

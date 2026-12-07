@@ -1,8 +1,8 @@
 /**
  * Inicio: la Escuela en cifras - HU09 (por profesor) y HU10 (evolución de la Escuela).
  * Lee los agregados de /api/v1/metrics/*, calculados sobre el catálogo verificado, con los
- * filtros comunes del análisis (en la URL). La red de coautoría y la tabla por profesor viven
- * ahora en las pestañas Colaboraciones y Docentes.
+ * filtros comunes del análisis (en la URL). La red de coautoría y la tabla completa por profesor
+ * viven en las pestañas Colaboraciones y Docentes; aquí va el resumen por profesor (T-HU09-05).
  */
 import { useQueries } from '@tanstack/react-query';
 import AnalysisFilters from '../components/analysis/AnalysisFilters';
@@ -13,19 +13,27 @@ import CitationsChart from '../components/metrics/CitationsChart';
 import ContributionTypesChart from '../components/metrics/ContributionTypesChart';
 import ResearchLinesChart from '../components/metrics/ResearchLinesChart';
 import ExternalCollaboration from '../components/metrics/ExternalCollaboration';
+import ProfessorsSummary from '../components/metrics/ProfessorsSummary';
 import useAnalysisFilters from '../hooks/useAnalysisFilters';
-import { getCollaborationMetrics, getMetricsOverview, getMetricsTimeline } from '../services/metricsService';
+import {
+  getCollaborationMetrics,
+  getMetricsOverview,
+  getMetricsTimeline,
+  getProfessorMetrics,
+} from '../services/metricsService';
 
 export default function PublicMetricsPage() {
   const { filters, apiParams, setFilters, resetFilters, options } = useAnalysisFilters();
-  const [overview, timeline, collaboration] = useQueries({
+  const [overview, timeline, collaboration, professors] = useQueries({
     queries: [
       { queryKey: ['metrics', 'overview', apiParams], queryFn: () => getMetricsOverview(apiParams) },
       { queryKey: ['metrics', 'timeline', apiParams], queryFn: () => getMetricsTimeline(apiParams) },
       { queryKey: ['metrics', 'collaboration', apiParams], queryFn: () => getCollaborationMetrics(apiParams) },
+      // HU09 (CA25): publicaciones, citas e índice h por profesor en el inicio.
+      { queryKey: ['metrics', 'professors', apiParams], queryFn: () => getProfessorMetrics(apiParams) },
     ],
   });
-  const all = [overview, timeline, collaboration];
+  const all = [overview, timeline, collaboration, professors];
   const isLoading = all.some((query) => query.isPending);
   const failed = all.filter((query) => query.isError);
 
@@ -48,6 +56,7 @@ export default function PublicMetricsPage() {
       {!isLoading && failed.length === 0 && (
         <div className="metrics-body">
           <IndicatorStrip overview={overview.data} />
+          <ProfessorsSummary professors={professors.data} />
           <TimelineChart timeline={timeline.data} />
           <div className="metrics-columns">
             <CitationsChart timeline={timeline.data} />

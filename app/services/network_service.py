@@ -32,6 +32,7 @@ import networkx as nx
 from sqlalchemy.orm import Session
 
 from app.models.user import FACULTY_ROLES, User
+from app.services.metrics_cache import cached
 from app.services.metrics_service import (
     NO_FILTERS,
     MetricFilters,
@@ -39,8 +40,10 @@ from app.services.metrics_service import (
     is_external_institution,
     load_works,
     professor_summary,
+    professors_without_works,
     timeline_points,
     works_by_professor,
+    zero_summary,
 )
 
 COMMUNITY_SEED = 42
@@ -189,6 +192,7 @@ def _school_network(db: Session, filters: MetricFilters):
 # 2. Vistas de la API
 # ---------------------------------------------------------------------------
 
+@cached("network_service.network")
 def network(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     """Métricas del grafo de coautoría y centralidades de cada profesor."""
     _, _, graph, communities, values = _school_network(db, filters)
@@ -207,19 +211,27 @@ def network(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     return {"summary": graph_summary(graph, communities), "professors": professors}
 
 
+@cached("network_service.professors_with_network")
 def professors_with_network(db: Session, filters: MetricFilters = NO_FILTERS) -> list[dict]:
-    """Métricas por profesor (CA25) con su departamento, intermediación y comunidad."""
+    """Métricas por profesor (CA25) con su departamento, intermediación y comunidad.
+
+    Los profesores sin obras aparecen con sus métricas en cero y sin posición en la red (CA27).
+    """
     works, users, _, _, values = _school_network(db, filters)
     items = []
-    for professor_id, own in works_by_professor(works).items():
+    per_professor = works_by_professor(works)
+    for professor_id, own in per_professor.items():
         item = professor_summary(users[professor_id], own)
         item["betweenness"] = values[professor_id]["betweenness"]
         item["community"] = values[professor_id]["community"]
         items.append(item)
+    for user in professors_without_works(users, per_professor, filters):
+        items.append({**zero_summary(user), "betweenness": None, "community": None})
     items.sort(key=lambda item: (-item["products"], item["full_name"]))
     return items
 
 
+@cached("network_service.coauthorship")
 def coauthorship(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     _, _, graph, communities, values = _school_network(db, filters)
     nodes = [

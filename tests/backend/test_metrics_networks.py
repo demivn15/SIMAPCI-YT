@@ -176,7 +176,9 @@ def test_filter_options_on_empty_catalogue():
 
 def test_professors_include_department_betweenness_and_community(school):
     items = {i["full_name"]: i for i in client.get("/api/v1/metrics/professors").json()["items"]}
-    assert set(items) == {"Ana Morales", "Luis Paredes", "Pía Torres", "Eva Ruiz"}
+    # CA27: «Sin Obras» aparece con sus métricas en cero y sin posición en la red.
+    assert set(items) == {"Ana Morales", "Luis Paredes", "Pía Torres", "Eva Ruiz", "Sin Obras"}
+    assert (items["Sin Obras"]["products"], items["Sin Obras"]["betweenness"]) == (0, None)
     assert items["Luis Paredes"]["department"] == "Computación"
     # Luis es el único puente entre Ana y Pía: 1 de los 3 pares posibles entre los otros.
     assert items["Luis Paredes"]["betweenness"] == pytest.approx(0.3333, abs=1e-4)
@@ -273,7 +275,9 @@ def test_professor_profile(school):
     assert data["network"]["betweenness_rank"] == 1 and data["network"]["network_size"] == 4
     assert {i["name"] for i in data["institutions"]} == {"UPC", "MIT"}
     assert {c["code"] for c in data["countries"]} == {"ES", "US"}
-    assert [p["year"] for p in data["timeline"]] == [2016, 2021, 2024]
+    # CA30: los años sin obras entre 2016 y 2024 aparecen con cero.
+    assert [p["year"] for p in data["timeline"]] == list(range(2016, 2025))
+    assert [p["year"] for p in data["timeline"] if p["total"]] == [2016, 2021, 2024]
     assert "email" not in response.text and "username" not in response.text
     assert "luis@yachaytech.edu.ec" not in response.text
 
