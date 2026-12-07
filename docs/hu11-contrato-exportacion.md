@@ -15,9 +15,11 @@ GET /api/v1/products/catalog/export?format=csv|xlsx|pdf&q=&type=&owner_id=&year_
 ```
 
 - **Es público**, sin sesión, igual que `GET /products/catalog`.
-- **Los filtros y sus validaciones son los mismos que los del listado.** Se declaran con
-  `filters: CatalogCriteria = Depends(catalog_criteria)`, la dependencia de
-  `app/api/v1/products.py` que agregó la 84. No se copian las validaciones.
+- **Los filtros y sus validaciones son los mismos que los del listado.** Se declaran con los
+  tipos compartidos de `app/api/v1/products.py` que agregó la 84 (`CatalogQ`, `CatalogType`,
+  `CatalogOwnerId`, `CatalogYear` y `CatalogResearchLine`) y se arman con `catalog_criteria(...)`.
+  No se copian las validaciones. No se usa una subdependencia (`Depends`) porque, con los
+  `dependency_overrides` de las pruebas, le sumaba ~2,5 ms a cada petición (ver el commit de la 84).
 - `format` es obligatorio: `Literal["csv", "xlsx", "pdf"]`. Cualquier otro valor da 422.
 - No hay `limit` ni `offset`: se descarga **todo** lo que coincide con los filtros, no solo
   la página visible (CA16).
@@ -123,9 +125,15 @@ Es orientativo. La implementación y sus pruebas son de las tareas 85–89.
 @router.get("/catalog/export")
 def export_catalog(
     format: Literal["csv", "xlsx", "pdf"] = Query(...),
-    filters: CatalogCriteria = Depends(catalog_criteria),   # mismos filtros y validaciones que /catalog
+    q: CatalogQ = None,                          # mismos tipos y validaciones que /catalog
+    type: CatalogType = None,
+    owner_id: CatalogOwnerId = None,
+    year_from: CatalogYear = None,
+    year_to: CatalogYear = None,
+    research_line: CatalogResearchLine = None,
     db: Session = Depends(get_db),
 ):
+    filters = catalog_criteria(q, type, owner_id, year_from, year_to, research_line)
     try:
         rows = catalog_export_rows(db, filters)
     except CatalogExportTooLarge as exc:                     # T-HU11-06
