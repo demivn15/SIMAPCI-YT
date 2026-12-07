@@ -99,16 +99,35 @@ def check_product_existence(
     )
 
 
-@router.get("/catalog", response_model=CatalogListResponse, status_code=status.HTTP_200_OK)
-def get_consolidated_catalog(
-    limit: int = Query(default=20, ge=1, le=MAX_CATALOG_PAGE_SIZE, description="Tamaño de la página"),
-    offset: int = Query(default=0, ge=0, description="Cuántos productos saltar"),
+def catalog_criteria(
     q: str | None = Query(default=None, max_length=120, description="Búsqueda en título, autores e identificadores"),
     type: Literal["publicacion", "proyecto"] | None = Query(default=None),
     owner_id: str | None = Query(default=None, max_length=36),
     year_from: int | None = Query(default=None, ge=1, le=9999),
     year_to: int | None = Query(default=None, ge=1, le=9999),
     research_line: str | None = Query(default=None, max_length=255),
+) -> CatalogCriteria:
+    """Filtros públicos del catálogo (HU06), leídos y validados en un solo lugar.
+
+    T-HU11-02 (PGPCECMC-84): el listado (/catalog) y la descarga de HU11 los declaran con
+    `Depends(catalog_criteria)`, así ambos aceptan los mismos parámetros con las mismas reglas
+    (422 si alguno no es válido) y no hay una segunda copia de las validaciones.
+    """
+    return CatalogCriteria(
+        q=q,
+        product_type=type,
+        owner_id=owner_id,
+        year_from=year_from,
+        year_to=year_to,
+        research_line=research_line,
+    )
+
+
+@router.get("/catalog", response_model=CatalogListResponse, status_code=status.HTTP_200_OK)
+def get_consolidated_catalog(
+    limit: int = Query(default=20, ge=1, le=MAX_CATALOG_PAGE_SIZE, description="Tamaño de la página"),
+    offset: int = Query(default=0, ge=0, description="Cuántos productos saltar"),
+    filters: CatalogCriteria = Depends(catalog_criteria),
     db: Session = Depends(get_db),
 ):
     """
@@ -122,14 +141,6 @@ def get_consolidated_catalog(
     respuesta no lleva el dueño ni el expediente de revisión; ver CatalogProductResponse.
     Los filtros opcionales de HU06 se combinan con AND y se aplican antes de paginar.
     """
-    filters = CatalogCriteria(
-        q=q,
-        product_type=type,
-        owner_id=owner_id,
-        year_from=year_from,
-        year_to=year_to,
-        research_line=research_line,
-    )
     return CatalogListResponse(
         total=count_catalog(db, filters),
         items=[
