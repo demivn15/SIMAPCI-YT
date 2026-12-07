@@ -8,6 +8,9 @@ import { api } from '../services/api';
 
 vi.mock('../services/api', () => ({ api: { get: vi.fn(), post: vi.fn() } }));
 
+// Se monta App completa (con módulos recargados): en equipos lentos tarda más de 1 s.
+const ESPERA = { timeout: 10000 };
+
 const noAutorizado = () => Object.assign(new Error('HTTP 401'), { response: { status: 401 } });
 
 function backend(role) {
@@ -40,20 +43,20 @@ describe('Comparar docentes solo para el decano', () => {
   it('el decano abre la página', async () => {
     backend('dean');
     await abrir('/comparar');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Comparar docentes' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Comparar docentes' }, ESPERA)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Comparar docentes/ })).toBeInTheDocument();
   });
 
   it('un profesor ve «Acceso denegado» y no tiene la pestaña', async () => {
     backend('professor');
     await abrir('/comparar');
-    expect(await screen.findByRole('heading', { name: 'Acceso denegado' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Acceso denegado' }, ESPERA)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Comparar docentes/ })).not.toBeInTheDocument();
   });
 
   it('un visitante sin sesión va al inicio de sesión', async () => {
     backend(null);
     await abrir('/comparar');
-    await vi.waitFor(() => expect(window.location.pathname).toBe('/login'));
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/login'), ESPERA);
   });
 });

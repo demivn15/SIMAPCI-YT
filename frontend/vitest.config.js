@@ -9,5 +9,10 @@ export default defineConfig({
     environment: 'happy-dom',
     setupFiles: ['./vitest.setup.js'],
     include: ['src/**/*.test.{js,jsx}'],
+    // Los formularios grandes (registro de obra) tardan más con muchos workers en paralelo.
+    testTimeout: 20000,
+    hookTimeout: 20000,
+    // Limita los workers para no saturar el CPU en equipos con muchos núcleos.
+    maxWorkers: '50%',
   },
 });
