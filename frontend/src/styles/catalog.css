@@ -182,6 +182,62 @@
   color: var(--muted);
 }
 
+
+/* ---------- Descarga de la información filtrada (HU11, T-HU11-01) ---------- */
+/* Conteo y controles en la misma fila; los mensajes de la descarga, en una fila propia debajo,
+   para que no desplacen el conteo. */
+.catalog-results-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: 24px;
+  margin-bottom: 10px;
+}
+
+.catalog-results-bar .catalog-count {
+  grid-row: 1;
+  margin: 0;
+}
+
+.catalog-download {
+  display: contents;
+}
+
+.catalog-download > :not(.catalog-download-controls) {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.catalog-download-controls {
+  grid-row: 1;
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) auto;
+  align-items: end;
+  gap: 0 8px;
+}
+
+.catalog-download-controls .field-label {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+
+.catalog-download-controls .field-input {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.catalog-download-done {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.catalog-download-notice {
+  max-width: 420px;
+  margin-top: 8px;
+}
+
 /* Bibliografía agrupada por año: el año en su propia columna, las entradas a la derecha. */
 .catalog-year {
   display: grid;
@@ -504,6 +560,25 @@
 
   .catalog-filter-grid.is-open {
     display: grid;
+  }
+
+  .catalog-results-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-download-controls {
+    grid-row: auto;
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-top: 10px;
+  }
+
+  .catalog-download > :not(.catalog-download-controls) {
+    justify-self: stretch;
+  }
+
+  .catalog-download-notice {
+    max-width: none;
   }
 
   .catalog-year {
