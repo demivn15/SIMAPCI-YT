@@ -2,7 +2,9 @@
 File: app/api/v1/products.py
 Description: API router for managing scientific products, ORCID imports, and council reviews (HU03, HU12).
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from typing import Annotated, List, Literal
 
@@ -24,8 +26,11 @@ from app.schemas.product import (
     ResearchLineUpdate,
     ReviewDecisionSchema,
 )
+from app.services.catalog_export import catalog_csv
 from app.services.catalog_service import (
     CatalogCriteria,
+    CatalogExportTooLarge,
+    catalog_export_rows,
     catalog_year_range,
     count_catalog,
     get_catalog_product,
@@ -176,6 +181,71 @@ def get_catalog_professors(db: Session = Depends(get_db)):
 def get_catalog_years(db: Session = Depends(get_db)):
     """Primer y último año con producción publicada, para el filtro de periodo (HU06, D-17)."""
     return catalog_year_range(db)
+
+
+@router.get("/catalog/export")
+def export_catalog(
+    format: Annotated[
+        Literal["csv", "xlsx", "pdf"],
+        Query(description="Formato de la descarga. Otro valor da 422."),
+    ],
+    q: CatalogQ = None,
+    type: CatalogType = None,
+    owner_id: CatalogOwnerId = None,
+    year_from: CatalogYear = None,
+    year_to: CatalogYear = None,
+    research_line: CatalogResearchLine = None,
+    db: Session = Depends(get_db),
+):
+    """Descarga de la producción consolidada filtrada (HU11), según docs/hu11-contrato-exportacion.md.
+
+    Pública como el catálogo (HU05) y con los MISMOS filtros de HU06 que `/catalog` (los tipos
+    compartidos y `catalog_criteria`), para que la descarga sea exactamente la vista filtrada, no
+    solo la página visible (CA16). Se declara antes de `/catalog/{product_id}` para que «export» no
+    se tome por un identificador.
+
+    Respuestas (contrato, sección 2):
+      * 200 con el archivo. 204 si ningún producto coincide con los filtros (sin cuerpo), para que
+        la pantalla lo distinga de «la ruta no existe» (404).
+      * 413 si se supera el tope de filas (CatalogExportTooLarge), en vez de recortar en silencio
+        (T-HU11-06). 422 si `format` u otro parámetro no es válido (validación automática).
+      * 501 mientras Excel y PDF no estén implementados (generación en 85-87); por ahora solo CSV.
+
+    El tope de volumen (10 000 filas, T-HU11-06) lo aplica `catalog_export_rows`, así que una sola
+    petición nunca arma un archivo sin límite en memoria.
+    """
+    filters = catalog_criteria(q, type, owner_id, year_from, year_to, research_line)
+    try:
+        rows = catalog_export_rows(db, filters)
+    except CatalogExportTooLarge as exc:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=(
+                f"La descarga supera el máximo de {exc.limit} filas. "
+                "Acote la búsqueda con los filtros."
+            ),
+        ) from exc
+
+    if not rows:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    if format != "csv":
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail=f"El formato «{format}» todavía no está disponible. Descargue en CSV.",
+        )
+
+    content = catalog_csv(rows)
+    filename = f"simapci-produccion-{datetime.now(timezone.utc):%Y%m%d}.csv"
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{filename}"; filename*=UTF-8\'\'{filename}'
+            )
+        },
+    )
 
 
 @router.get("/catalog/{product_id}", response_model=CatalogProductResponse, status_code=status.HTTP_200_OK)
