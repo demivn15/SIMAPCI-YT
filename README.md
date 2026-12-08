@@ -307,6 +307,7 @@ The QA suite turns each Jira test case into an automated test and runs the team'
 | PGPCECMC-50 | T-HU05-04 · Pagination and read-query optimization of the consolidated catalogue (composite index and response times under load) | `tests/performance/test_t_hu05_04_tiempos.py` |
 | PGPCECMC-118 | PR-HU10-02 · The period total rises by exactly one when a new publication is registered and verified | `tests/acceptance/test_pr_hu10_02.py` |
 | PGPCECMC-80 | T-HU10-04 · The school total stays consistent with its timeline and quartile breakdown when new products are registered, verified or rejected (and under period filters) | `tests/acceptance/test_t_hu10_04_consistencia_total.py` |
+| PGPCECMC-78 | T-HU10-02 · The production timeline chart adapts to mobile and desktop (`useMediaQuery` drives the variant; the head stacks, the height drops and the axis labels thin on a narrow screen) | `frontend/src/components/metrics/TimelineChart.test.jsx` |
 | PGPCECMC-89 | T-HU11-07 · The `/catalog/export` route integrates the filtered view with the result codes (204 on an empty result, 422 on an invalid format); public like the catalogue | `tests/acceptance/test_t_hu11_06_07_descarga.py` + `frontend/src/components/catalog/CatalogDownload.test.jsx` |
 | PGPCECMC-88 | T-HU11-06 · The export caps a large volume (413 `CatalogExportTooLarge` instead of truncating in silence) and downloads the whole filtered view, not just the visible page (CA16) | `tests/acceptance/test_t_hu11_06_07_descarga.py` + `tests/backend/test_catalog_export_query.py` |
 | PGPCECMC-86 | T-HU11-04 · The Excel download is a valid `.xlsx` with the readable header, one row per verified work and integers kept as numbers; respects the HU06 filters | `tests/acceptance/test_t_hu11_04_05_formatos.py` |
@@ -324,7 +325,7 @@ cd frontend && npm run lint     # frontend lint (ESLint)
 cd frontend && npm run build    # frontend production build
 ```
 
-Current results on `main`: backend `465 passed, 1 skipped`; frontend `108 passed`. CI runs only the backend (`ruff` + `pytest`), so run the frontend commands locally before opening a pull request.
+Current results on `main`: frontend `227 passed`. CI runs only the backend (`ruff` + `pytest`), so run the frontend commands locally before opening a pull request.
 
 ### Known defects documented by tests
 

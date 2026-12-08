@@ -537,6 +537,30 @@
   .public-nav {
     margin-left: 0;
   }
+
+  /* Gráfico de evolución en móvil (T-HU10-02): la cabecera se apila, el selector de periodo ocupa
+     el ancho y el gráfico baja de alto para que el eje y la leyenda no queden apretados. */
+  .metrics-section-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .metrics-toggle {
+    width: 100%;
+  }
+
+  .metrics-toggle button {
+    flex: 1;
+    text-align: center;
+  }
+
+  .metrics-chart {
+    height: 260px;
+  }
+
+  .metrics-chart-tall {
+    height: 300px;
+  }
 }
 
 /* En móvil la navegación pasa a su propia fila, debajo del logo y del botón de sesión. */
