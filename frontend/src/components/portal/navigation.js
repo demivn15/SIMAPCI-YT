@@ -3,7 +3,7 @@
  * el profesor ve además «Mi panel». Las tres primeras públicas van en la barra inferior móvil.
  * El decano ve lo del profesor y además «Comparar docentes», que solo es suya (pedido del cliente).
  */
-import { BookOpen, GitCompareArrows, HelpCircle, Home, LayoutDashboard, Network, Users } from 'lucide-react';
+import { Bell, BookOpen, GitCompareArrows, HelpCircle, Home, LayoutDashboard, Network, Users } from 'lucide-react';
 
 export const BRAND_NAME = 'SIMAPCI';
 
@@ -25,6 +25,7 @@ export const DEAN_TABS = [
 /** El panel también está activo mientras se registra un producto (/products/new). */
 const PROFESSOR_TABS = [
   { to: '/dashboard', label: 'Mi panel', short: 'Mi panel', icon: LayoutDashboard, also: ['/products/new'] },
+  { to: '/notificaciones', label: 'Notificaciones', short: 'Avisos', icon: Bell },
 ];
 
 /** El Revisor aún no tiene pantalla propia (pendiente): ve las pestañas públicas. */
