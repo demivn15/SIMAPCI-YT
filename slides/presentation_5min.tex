@@ -1,0 +1,256 @@
+% SIMAPCI-YT -- 5-minute version of the final presentation (Web Applications)
+% Compile with: pdflatex presentation_5min.tex
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\scriptsize\color{gray}\insertframenumber\,/\,\inserttotalframenumber\hspace{2mm}\vspace{2mm}}
+\setbeamertemplate{itemize item}{\scriptsize$\blacktriangleright$}
+
+\definecolor{ytred}{RGB}{150,0,0}
+\definecolor{ytblue}{RGB}{20,60,110}
+\definecolor{ytgreen}{RGB}{30,110,50}
+\definecolor{lightgray}{RGB}{242,242,242}
+\definecolor{lightblue}{RGB}{236,242,252}
+\definecolor{lightgreen}{RGB}{238,250,238}
+\definecolor{lightred}{RGB}{252,236,236}
+
+\tikzset{
+  box/.style={draw, rounded corners=2pt, align=center, font=\tiny, inner sep=3pt, fill=#1},
+  box/.default=white,
+  arr/.style={-{Stealth[length=4pt]}, thick},
+  tier/.style={draw=#1, line width=0.8pt, rounded corners=3pt, align=left,
+               font=\scriptsize, inner sep=4pt, text width=35mm, fill=lightgray},
+}
+
+\title{SIMAPCI-YT: A Decoupled Web Architecture for Scientific Production Management with Delegated Institutional LDAP Authentication}
+\author{Demian Viteri \and Jhony Peñaherrera \and Christopher Ortiz}
+\institute{\scriptsize School of Mathematical and Computational Sciences (ECMC)\\
+  Yachay Tech University, Urcuquí, Ecuador\\[2pt]
+  \textit{Course: Web Applications}}
+\date{December 2026}
+
+\begin{document}
+
+% ---------------------------------------------------------------- 1
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ---------------------------------------------------------------- 2
+\begin{frame}{Problem \& Goal}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Pain points at ECMC}
+      \begin{itemize}\small
+        \item \textbf{Scattered records:} files, ORCID, external indexes.
+        \item \textbf{Duplicates:} no central DOI / project-code check.
+        \item \textbf{Inconsistent metadata:} manual entry errors.
+        \item \textbf{Slow reporting} for accreditation and funding.
+        \item \textbf{Identity disconnected:} LDAP not linked to a registry.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=3mm and 6mm]
+        \node[box=lightgray, minimum width=22mm] (f) {Personal files\\\& spreadsheets};
+        \node[box=lightgray, minimum width=22mm, below=of f] (o) {External profiles\\(ORCID / Scholar)};
+        \node[box=lightgray, minimum width=22mm, below=of o] (p) {Project PDFs};
+        \node[box=lightred, draw=ytred, right=of o] (x) {\textbf{Fragmented}\\\textbf{production}\\(no single truth)};
+        \node[box=lightgreen, draw=ytgreen, below=6mm of x] (s) {\textbf{SIMAPCI-YT}\\Unified registry\\+ LDAP auth};
+        \foreach \n in {f,o,p} \draw[arr] (\n.east) -- (x.west);
+        \draw[arr, dashed, ytred] (x) -- node[right, font=\tiny, text=black]{solved by} (s);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \vspace{4mm}
+  \begin{block}{}\small
+    \textbf{Goal:} one LDAP-secured registry for ECMC scientific production:
+    ingest (DOI, ORCID, PDF), validate, review, and report.
+    \textbf{12 user stories (HU01--HU12)}, four profiles:
+    Visitor $\bullet$ Professor $\bullet$ Reviewer $\bullet$ Dean.
+  \end{block}
+\end{frame}
+
+% ---------------------------------------------------------------- 3
+\begin{frame}{Three-Tier Decoupled Architecture \& Delivery}
+  \centering
+  \begin{tikzpicture}[node distance=4mm and 12mm]
+    \node[tier=ytred] (c) {\textcolor{ytred}{\textbf{1. CLIENT (SPA)}}\\
+      $\bullet$ React 19 + Vite\\ $\bullet$ Tailwind CSS 4\\
+      $\bullet$ TanStack Query, Router\\ $\bullet$ Recharts \& d3-force};
+    \node[tier=ytblue, right=of c, fill=lightblue] (a) {\textcolor{ytblue}{\textbf{2. API (REST)}}\\
+      $\bullet$ FastAPI (Python 3.13)\\ $\bullet$ SQLAlchemy 2 + Alembic\\
+      $\bullet$ PyJWT + ldap3\\ $\bullet$ httpx, pdfplumber};
+    \node[tier=ytgreen, right=of a, fill=lightgreen] (d) {\textcolor{ytgreen}{\textbf{3. DATA \& EXTERNAL}}\\
+      $\bullet$ MySQL 8 (InnoDB)\\ $\bullet$ Institutional LDAP / AD\\
+      $\bullet$ Crossref, OpenAlex\\ $\bullet$ ORCID Registry};
+    \draw[{Stealth[length=4pt]}-{Stealth[length=4pt]}, thick] (c) -- node[above, font=\tiny]{HTTP/JSON} node[below, font=\tiny]{cookie} (a);
+    \draw[{Stealth[length=4pt]}-{Stealth[length=4pt]}, thick] (a) -- node[above, font=\tiny]{SQL/LDAP} node[below, font=\tiny]{REST} (d);
+  \end{tikzpicture}
+
+  \vspace{5mm}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \textbf{Agile delivery (Scrum, Jira)}
+      \begin{itemize}\small
+        \item 3 sprints, 12 user stories.
+        \item Jira test cases traced to automated tests.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textbf{CI merge gate on every PR}
+      \begin{itemize}\small
+        \item Backend: \texttt{ruff} + \texttt{pytest}.
+        \item Frontend: ESLint + Vitest + Vite build.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 4
+\begin{frame}{Delegated LDAP Authentication \& Secure Sessions}
+  \centering
+  \begin{tikzpicture}[node distance=2.5mm, every node/.style={minimum height=9mm, text width=15mm}]
+    \node[box=lightgray] (u) {\textbf{User}\\institutional credentials};
+    \node[box, right=of u] (s) {\textbf{React SPA}\\POST \texttt{/auth/login}};
+    \node[box, right=of s] (f) {\textbf{FastAPI}\\validates input};
+    \node[box=lightblue, draw=ytblue, right=of f] (l1) {\textbf{1. Search}\\service account finds DN};
+    \node[box=lightblue, draw=ytblue, right=of l1] (l2) {\textbf{2. Bind}\\directory checks password};
+    \node[box=lightred, draw=ytred, right=of l2] (r) {\textbf{3. RBAC}\\Professor / Dean groups};
+    \node[box=lightgreen, draw=ytgreen, right=of r] (j) {\textbf{4. JWT}\\HS256 cookie, user provisioned};
+    \foreach \a/\b in {u/s,s/f,f/l1,l1/l2,l2/r,r/j} \draw[arr] (\a) -- (\b);
+  \end{tikzpicture}
+
+  \vspace{5mm}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \textbf{Zero local passwords}
+      \begin{itemize}\small
+        \item LDAP is the single source of truth.
+        \item First login creates the DB profile.
+        \item Guards: \texttt{401} (no session) vs.\ \texttt{403} (wrong role).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textbf{Security controls (OWASP ASVS)}
+      \begin{itemize}\small
+        \item \texttt{HttpOnly} + \texttt{SameSite=Lax} cookie; CORS whitelist.
+        \item Logout revokes the token (\texttt{jti} blocklist).
+        \item Generic \texttt{401}; \texttt{503} if LDAP is down (5\,s timeout).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 5
+\begin{frame}{Automated Metadata Ingestion}
+  \centering
+  \begin{tikzpicture}[node distance=4mm and 7mm, every node/.style={minimum height=8mm, text width=21mm}]
+    % Row 1: DOI
+    \node[box=lightgray] (a1) {\textbf{DOI lookup}\\normalize DOI};
+    \node[box, draw=ytblue, right=of a1] (a2) {\textbf{Crossref API}\\primary metadata};
+    \node[box, draw=ytblue, right=of a2] (a3) {\textbf{OpenAlex API}\\fallback};
+    \node[box=lightgreen, draw=ytgreen, right=of a3] (a4) {\textbf{Prefilled form}\\status: \texttt{cargado}};
+    % Row 2: ORCID
+    \node[box=lightgray, below=of a1] (b1) {\textbf{ORCID import}\\public works};
+    \node[box, draw=ytblue, right=of b1] (b2) {\textbf{Deduplication}\\put-code \& DOI};
+    \node[box, draw=ytblue, right=of b2] (b3) {\textbf{Validation}\\year, research line};
+    \node[box=lightgreen, draw=ytgreen, right=of b3] (b4) {\textbf{Auto-verified}\\status: \texttt{verificado}};
+    % Row 3: PDF
+    \node[box=lightgray, below=of b1] (c1) {\textbf{PDF upload}\\$\le$ 25\,MB, magic bytes};
+    \node[box, draw=ytblue, right=of c1] (c2) {\textbf{SHA-256 hash}\\integrity};
+    \node[box, draw=ytblue, right=of c2] (c3) {\textbf{pdfplumber}\\title, authors, year};
+    \node[box=lightgreen, draw=ytgreen, right=of c3] (c4) {\textbf{Extraction report}\\complete / partial};
+    \draw[arr] (a1) -- (a2);
+    \draw[arr, dashed, ytred] (a2) -- node[above, font=\tiny, text=ytred]{404} (a3);
+    \draw[arr] (a3) -- (a4);
+    \foreach \r in {b,c} {
+      \draw[arr] (\r1) -- (\r2); \draw[arr] (\r2) -- (\r3); \draw[arr] (\r3) -- (\r4);
+    }
+  \end{tikzpicture}
+
+  \vspace{4mm}
+  \small Every new product is checked for duplicates (DOI / project code) and goes through
+  \textbf{reviewer approval} before it reaches the public catalogue.
+\end{frame}
+
+% ---------------------------------------------------------------- 6
+\begin{frame}{Demo: End-to-End Walkthrough}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \begin{enumerate}\small
+        \item \textbf{Visitor:} school dashboard, public catalogue, collaboration network.
+        \item \textbf{Professor:} first LDAP login, DOI autofill, duplicate check, project from PDF.
+        \item \textbf{Reviewer:} approves the product; professor is notified.
+        \item \textbf{Dean:} compares professors and exports filtered data.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \begin{block}{How it was recorded}\small
+        Each scene is a \textbf{Playwright E2E test} with real assertions, run against the real
+        FastAPI + MySQL backend and a test OpenLDAP server. No network mocks.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 7
+\begin{frame}{Verification \& Conclusions}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{818 automated tests on every push / PR}
+      \begin{itemize}\small
+        \item 639 backend (\texttt{pytest}) + 179 frontend (Vitest).
+        \item Mocked LDAP, Crossref and OpenAlex failures.
+      \end{itemize}
+      \vspace{2mm}
+      \textbf{Performance} ($p_{95} \le 500$\,ms target)\\[1mm]
+      {\scriptsize
+      \begin{tabular}{lrr}
+        \toprule
+        Scenario & $p_{50}$ (ms) & $p_{95}$ (ms)\\
+        \midrule
+        Public catalogue (20 users) & 138.2 & 193.3\\
+        Combined filters (10 users) & 87.2 & 155.2\\
+        Valid LDAP login & 5.7 & 6.4\\
+        \bottomrule
+      \end{tabular}}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \textbf{Achievements}
+      \begin{itemize}\small
+        \item Decoupled React 19 SPA + FastAPI REST.
+        \item Delegated LDAP: no stored passwords.
+        \item Automated ingestion: Crossref/OpenAlex, ORCID, PDF.
+      \end{itemize}
+      \vspace{1mm}
+      \textbf{Limitations \& future work}
+      \begin{itemize}\small
+        \item Deployment waits for LDAP and server access.
+        \item 50-user load test and SUS usability study.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------- 8
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Huge\bfseries\color{ytred} Thank You}\\[3mm]
+  {\large Questions \& Discussion}\\[8mm]
+  \rule{0.6\textwidth}{0.4pt}\\[3mm]
+  \small\textbf{SIMAPCI-YT} --- School of Mathematical and Computational Sciences (ECMC)\\
+  Yachay Tech University $\bullet$ Web Applications Course
+  \vfill
+\end{frame}
+
+\end{document}
