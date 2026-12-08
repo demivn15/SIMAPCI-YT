@@ -1,23 +1,35 @@
 """
 File: catalog_export.py
-Description: Render del archivo de descarga de la producción consolidada (HU11).
-             Ruta e integración: T-HU11-06 (PGPCECMC-88, volumen) y T-HU11-07 (PGPCECMC-89,
-             errores e integración), sobre el contrato de docs/hu11-contrato-exportacion.md.
+Description: Render del archivo de descarga de la producción consolidada (HU11) en cada formato:
+             CSV (T-HU11-03, PGPCECMC-85), Excel/.xlsx (T-HU11-04, PGPCECMC-86) y PDF (T-HU11-05,
+             PGPCECMC-87), sobre el contrato de docs/hu11-contrato-exportacion.md. La ruta, los
+             errores, el volumen y la integración son T-HU11-06/07 (PGPCECMC-88, 89).
 
 Las filas ya vienen planas y en orden desde `catalog_service.catalog_export_rows` (T-HU11-02,
 PGPCECMC-84): un dict por obra con las claves de `EXPORT_COLUMNS`, los autores unidos con «; » y
 las citas vacías cuando se desconocen (nunca 0, D-HU09-01). Aquí solo se vuelca ese contenido al
-formato pedido. Por ahora se genera CSV; la generación de Excel y PDF es de las tareas 85-87, así
-que la ruta responde 501 para esos formatos hasta que entren en `main`.
+formato pedido; `render_export` elige el generador según `format`.
 """
 
 import csv
 import io
+from datetime import date
 
-from app.services.catalog_service import EXPORT_COLUMNS, ExportRow
+from fpdf import FPDF
+from openpyxl import Workbook
+
+from app.services.catalog_service import CatalogCriteria, EXPORT_COLUMNS, ExportRow
 
 # BOM UTF-8: hace que Excel reconozca los acentos al abrir el CSV con doble clic.
 BOM = "﻿"
+
+# Cabeceras del 200 por formato (contrato, sección «Cabeceras del 200»). La extensión del archivo
+# coincide con el valor de `format`.
+EXPORT_MEDIA_TYPES: dict[str, str] = {
+    "csv": "text/csv; charset=utf-8",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "pdf": "application/pdf",
+}
 
 # Encabezados legibles por columna, en el mismo orden que EXPORT_COLUMNS (contrato, sección 3).
 _COLUMN_LABELS: dict[str, str] = {
@@ -49,32 +61,136 @@ CSV_HEADER: tuple[str, ...] = tuple(_COLUMN_LABELS[column] for column in EXPORT_
 _TYPE_LABELS = {"publicacion": "Publicación", "proyecto": "Proyecto"}
 
 
-def catalog_csv(rows: list[ExportRow]) -> str:
-    """Arma el CSV completo de la producción filtrada a partir de las filas ya listas.
+def render_export(
+    export_format: str,
+    rows: list[ExportRow],
+    filters: CatalogCriteria,
+) -> tuple[str | bytes, str, str]:
+    """Genera el archivo en el formato pedido y devuelve (contenido, media_type, extensión).
 
-    Empieza por el BOM UTF-8, luego la cabecera legible y una fila por obra, en el orden de
-    `EXPORT_COLUMNS`. El valor del tipo se muestra legible («Publicación»/«Proyecto»); el resto se
-    vuelca tal cual (un entero como `year` o `citations` se escribe como número, y un dato ausente
-    como celda vacía). El módulo `csv` escapa comillas y saltos de línea dentro de un campo.
-
-    No se llama con una lista vacía: la ruta responde 204 en ese caso (contrato, sección 2). El
-    tope de volumen (CatalogExportTooLarge) lo aplica `catalog_export_rows` antes de llegar aquí.
+    No se llama con una lista vacía ni con un formato no soportado: la ruta responde 204 sin filas
+    y la validación de FastAPI rechaza (422) cualquier `format` fuera de csv|xlsx|pdf.
     """
-    buffer = io.StringIO()
-    # \r\n es el terminador que esperan Excel y la mayoría de lectores de CSV.
-    writer = csv.writer(buffer, lineterminator="\r\n")
-    writer.writerow(CSV_HEADER)
-    for row in rows:
-        writer.writerow(_csv_row(row))
-    return BOM + buffer.getvalue()
+    if export_format == "csv":
+        return catalog_csv(rows), EXPORT_MEDIA_TYPES["csv"], "csv"
+    if export_format == "xlsx":
+        return catalog_xlsx(rows), EXPORT_MEDIA_TYPES["xlsx"], "xlsx"
+    if export_format == "pdf":
+        return catalog_pdf(rows, filters), EXPORT_MEDIA_TYPES["pdf"], "pdf"
+    raise ValueError(f"Formato de exportación no soportado: {export_format!r}")
 
 
-def _csv_row(row: ExportRow) -> list[str | int]:
+def _row_cells(row: ExportRow) -> list[str | int]:
+    """Los valores de una fila en el orden de EXPORT_COLUMNS, con el tipo ya legible."""
     cells: list[str | int] = []
     for column in EXPORT_COLUMNS:
         value = row[column]
-        if column == "type":
-            cells.append(_TYPE_LABELS.get(value, value))
-        else:
-            cells.append(value)
+        cells.append(_TYPE_LABELS.get(value, value) if column == "type" else value)
     return cells
+
+
+def catalog_csv(rows: list[ExportRow]) -> str:
+    """CSV completo: BOM, cabecera legible y una fila por obra, en el orden de EXPORT_COLUMNS.
+
+    Un entero (`year`, `citations` cuando se conoce) se escribe como número y un dato ausente como
+    celda vacía. El módulo `csv` escapa comillas y saltos de línea dentro de un campo; el terminador
+    \\r\\n es el que esperan Excel y la mayoría de lectores.
+    """
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(CSV_HEADER)
+    for row in rows:
+        writer.writerow(_row_cells(row))
+    return BOM + buffer.getvalue()
+
+
+def catalog_xlsx(rows: list[ExportRow]) -> bytes:
+    """Libro de Excel (.xlsx) con una hoja: la cabecera legible y una fila por obra.
+
+    Las mismas columnas y el mismo orden que el CSV. Los enteros (`year`, `end_year` y `citations`
+    cuando se conoce) quedan como números en Excel; un dato ausente, como celda vacía (T-HU11-04).
+    """
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Producción"
+    sheet.append(list(CSV_HEADER))
+    for row in rows:
+        sheet.append(_row_cells(row))
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+# --- PDF (T-HU11-05, PGPCECMC-87) -------------------------------------------------------------
+
+# Columnas del PDF: un subconjunto legible (no las 20 del dato crudo), porque es un documento para
+# leer, no para procesar. (clave_or_callable, encabezado, ancho mm). Apaisado A4 ≈ 277 mm útiles.
+_PDF_COLUMNS: tuple[tuple[str, str, float], ...] = (
+    ("type", "Tipo", 20),
+    ("title", "Título", 78),
+    ("authors", "Autores", 52),
+    ("year", "Año", 12),
+    ("_source", "Revista / Código", 50),
+    ("doi", "DOI", 50),
+    ("citations", "Citas", 15),
+)
+
+# Caracteres tipográficos que no están en latin-1 (la codificación de las fuentes core de fpdf2):
+# se sustituyen por un equivalente para no perder la celda ni romper la generación.
+_TYPO_TRANSLATION = str.maketrans(
+    {"–": "-", "—": "-", "“": '"', "”": '"', "‘": "'", "’": "'", "«": '"', "»": '"', "…": "...", "•": "-"}
+)
+
+
+def _latin1(text: object) -> str:
+    """Texto seguro para las fuentes core del PDF: normaliza unos signos tipográficos y sustituye
+    cualquier carácter fuera de latin-1 en vez de fallar."""
+    return str(text).translate(_TYPO_TRANSLATION).encode("latin-1", "replace").decode("latin-1")
+
+
+def _filters_label(filters: CatalogCriteria) -> str:
+    """Los filtros aplicados en una línea, para que el PDF se explique solo (contrato, sección 4)."""
+    partes: list[str] = []
+    if filters.q:
+        partes.append(f"texto «{filters.q}»")
+    if filters.product_type:
+        partes.append(f"tipo {filters.product_type}")
+    if filters.research_line:
+        partes.append(f"línea «{filters.research_line}»")
+    if filters.year_from or filters.year_to:
+        partes.append(f"años {filters.year_from or '…'}–{filters.year_to or '…'}")
+    if filters.owner_id:
+        partes.append("un profesor")
+    return "; ".join(partes) if partes else "sin filtros (toda la producción verificada)"
+
+
+def _pdf_cell(row: ExportRow, key: str) -> str:
+    if key == "type":
+        return _latin1(_TYPE_LABELS.get(row["type"], row["type"]))
+    if key == "_source":
+        # Para una publicación, la revista o congreso; para un proyecto, su código.
+        return _latin1(row["venue"] or row["project_code"])
+    return _latin1(row[key])
+
+
+def catalog_pdf(rows: list[ExportRow], filters: CatalogCriteria) -> bytes:
+    """PDF apaisado de la producción filtrada: título, fecha, filtros aplicados y una tabla con las
+    columnas clave (T-HU11-05). Incluye los filtros para que el documento se explique solo."""
+    pdf = FPDF(orientation="L", format="A4")
+    pdf.set_auto_page_break(auto=True, margin=12)
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(0, 8, _latin1("Producción científica verificada — ECMC"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(0, 5, _latin1(f"Generado el {date.today():%d/%m/%Y} · {len(rows)} obra(s)"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, _latin1(f"Filtros: {_filters_label(filters)}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+
+    pdf.set_font("Helvetica", "", 8)
+    with pdf.table(col_widths=tuple(width for _, _, width in _PDF_COLUMNS), line_height=5) as table:
+        table.row([_latin1(header) for _, header, _ in _PDF_COLUMNS])  # primera fila = cabecera
+        for row in rows:
+            table.row([_pdf_cell(row, key) for key, _, _ in _PDF_COLUMNS])
+
+    return bytes(pdf.output())

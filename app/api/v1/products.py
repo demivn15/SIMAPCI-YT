@@ -26,7 +26,7 @@ from app.schemas.product import (
     ResearchLineUpdate,
     ReviewDecisionSchema,
 )
-from app.services.catalog_export import catalog_csv
+from app.services.catalog_export import render_export
 from app.services.catalog_service import (
     CatalogCriteria,
     CatalogExportTooLarge,
@@ -209,9 +209,9 @@ def export_catalog(
         la pantalla lo distinga de «la ruta no existe» (404).
       * 413 si se supera el tope de filas (CatalogExportTooLarge), en vez de recortar en silencio
         (T-HU11-06). 422 si `format` u otro parámetro no es válido (validación automática).
-      * 501 mientras Excel y PDF no estén implementados (generación en 85-87); por ahora solo CSV.
 
-    El tope de volumen (10 000 filas, T-HU11-06) lo aplica `catalog_export_rows`, así que una sola
+    Se generan los tres formatos: CSV (T-HU11-03), Excel/.xlsx (T-HU11-04) y PDF (T-HU11-05). El
+    tope de volumen (10 000 filas, T-HU11-06) lo aplica `catalog_export_rows`, así que una sola
     petición nunca arma un archivo sin límite en memoria.
     """
     filters = catalog_criteria(q, type, owner_id, year_from, year_to, research_line)
@@ -229,17 +229,11 @@ def export_catalog(
     if not rows:
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-    if format != "csv":
-        raise HTTPException(
-            status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            detail=f"El formato «{format}» todavía no está disponible. Descargue en CSV.",
-        )
-
-    content = catalog_csv(rows)
-    filename = f"simapci-produccion-{datetime.now(timezone.utc):%Y%m%d}.csv"
+    content, media_type, extension = render_export(format, rows, filters)
+    filename = f"simapci-produccion-{datetime.now(timezone.utc):%Y%m%d}.{extension}"
     return Response(
         content=content,
-        media_type="text/csv; charset=utf-8",
+        media_type=media_type,
         headers={
             "Content-Disposition": (
                 f'attachment; filename="{filename}"; filename*=UTF-8\'\'{filename}'
