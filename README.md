@@ -75,7 +75,8 @@ A secure, scalable, role-based authentication and authorization web application 
    * **Consolidation rules validated in T-HU12-05 (PGPCECMC-98):** a work repeated inside a *single* ORCID request is imported once and the rest of the batch is still saved; the ORCID put-code is unique per professor (each profile numbers its own works) while the DOI and the project code are unique for the whole School, in any state — a rejected publication keeps its DOI reserved, because the record is kept for follow-up; imported works never enter the review queue, since they arrive verified; and reviewing requires an **active** council account, not just a valid session.
 10. **Notifications (HU08 · PGPCECMC-93):**
     * Each status change creates a notification for the product **owner** in the `notifications` table.
-    * **Query (PGPCECMC-69):** `GET /api/v1/notifications` returns the signed-in professor's own notifications, newest first, paginated, with the count of unread ones. The owner comes from the session token and never from a request parameter, so there is no way to ask for another professor's notifications; someone else's notification id answers `404`, not `403`, so the response cannot be used to find out what others received. `PATCH /api/v1/notifications/{id}/read` marks one as read so the counter goes down. There is no screen yet.
+    * **Query (PGPCECMC-69):** `GET /api/v1/notifications` returns the signed-in professor's own notifications, newest first, paginated, with the count of unread ones. The owner comes from the session token and never from a request parameter, so there is no way to ask for another professor's notifications; someone else's notification id answers `404`, not `403`, so the response cannot be used to find out what others received. `PATCH /api/v1/notifications/{id}/read` marks one as read so the counter goes down.
+    * **Screen (PGPCECMC-&lt;n&gt;):** `/notificaciones` (professor and dean, session required) lists the professor's own notifications over this API — unread counter (CA24), «Todas / Solo sin leer» filter, «Marcar como leída» per item (the counter goes down) and pagination, with loading, error-and-retry and empty states. The tab lives under «Mi panel» in the portal (`frontend/src/pages/NotificationsPage.jsx`, `frontend/src/services/notificationService.js`; tests in `NotificationsPage.test.jsx`).
     * `app/services/notification_service.py` holds the templates for the four events — `cargado` (CA22), `verificado` and `rechazado` with its reason (CA23), and `importado` for works that arrive verified from ORCID without passing through the council — and the uniqueness control: the same event on the same product never produces two notifications, whatever path changed the state (CA24).
 
 ---
@@ -239,6 +240,7 @@ The screens follow the design of the `prototype` branch (ECMC colors, fonts and 
 | `/login` | Public | Login box over the access screen, with Spanish error messages |
 | `/dashboard` | Session required | Professor home: side menu and «Accesos rápidos» (shows a confirmation on the first access) |
 | `/products/new` | Session required | Registration window over the home page: DOI autocomplete, document upload with extraction, save. `?tipo=proyecto` opens it as a project |
+| `/notificaciones` | Session required | The professor's notifications (HU08): unread counter, «only unread» filter, mark-as-read and pagination |
 | any other | — | Redirects to `/` |
 
 ### Data Model
@@ -261,7 +263,7 @@ The screens follow the design of the `prototype` branch (ECMC colors, fonts and 
 | **HU05** View the scientific production (public) | Public list and detail screens (PGPCECMC-47), catalogue query and pagination optimization (PGPCECMC-97, PGPCECMC-50), and API integration with pagination and empty state (T-HU05-05, PGPCECMC-51) | — |
 | **HU06** Filter the scientific production | Combinable filters, server-side filtering and active filter chips in the URL (PGPCECMC-53, PGPCECMC-57) | — |
 | **HU07** Check that a product exists before adding it | DOI normalization and duplicate control, pre-save existence check wired into the registration form (PGPCECMC-60, 63), tests PR-HU07-01, PR-HU07-02 and T-HU07-06 | — |
-| **HU08** Receive product status notifications | Notifications on save, approval, rejection and ORCID import, with shared templates and uniqueness control (PGPCECMC-93); owner-isolated query with unread count (PGPCECMC-69); `notifications` migration `0003` (PGPCECMC-67); tests PR-HU08-01, PR-HU08-02 and T-HU08-07 | The screen that shows them |
+| **HU08** Receive product status notifications | Notifications on save, approval, rejection and ORCID import, with shared templates and uniqueness control (PGPCECMC-93); owner-isolated query with unread count (PGPCECMC-69); `notifications` migration `0003` (PGPCECMC-67); tests PR-HU08-01, PR-HU08-02 and T-HU08-07; notifications screen `/notificaciones` with unread counter, «only unread» filter, mark-as-read and pagination (PGPCECMC-&lt;n&gt;) | — |
 | **HU12** Consolidate ORCID and reviewed publications | ORCID import, council review queue and decisions reachable through the API, approval wired to the consolidated catalogue, its queries and the HU08 notifications (PGPCECMC-97), validation of persistence, both entry paths, uniqueness and permissions (PGPCECMC-98), tests PR-HU12-01 to 03 | — |
 
 The frontend follows the design of the `prototype` branch for the screens that already have a backend (public access, login, professor home and product registration).
@@ -403,6 +405,7 @@ npm.cmd run dev
 | The login screen says «No hay conexión con el servidor» | The backend is not running, or it failed with `500` (the browser then hides the response). Check the backend terminal |
 | Vite starts on port 5174 | Another `npm run dev` is still open. Close it: the backend only accepts `http://localhost:5173` (`BACKEND_CORS_ORIGINS`) |
 | `lucide-react` could not be resolved | Run `npm install` again inside `frontend/` |
+| `No matching distribution found for networkx` or `ModuleNotFoundError: No module named 'networkx'` | The virtual environment is on Python < 3.12 and the old pin `networkx==3.7` only published wheels for 3.12+. `requirements.txt` now asks for `networkx>=3.4`, which installs on Python 3.10+. Re-run `pip install -r requirements.txt` |
 
 ---
 

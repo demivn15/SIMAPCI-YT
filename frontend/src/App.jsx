@@ -10,6 +10,7 @@ import PublicCatalogPage from './pages/PublicCatalogPage';
 import PublicProductPage from './pages/PublicProductPage';
 import DashboardPage from './pages/DashboardPage';
 import RegisterProductPage from './pages/RegisterProductPage';
+import NotificationsPage from './pages/NotificationsPage';
 
 // Carga diferida: las librerías de gráficos (recharts, d3-force) solo se descargan al abrir
 // una pestaña de análisis.
@@ -69,6 +70,8 @@ export default function App() {
               {/* Pestañas del profesor (el decano también es profesor) */}
               <Route element={<ProtectedRoute allowedRoles={['professor', 'dean']} />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
+                {/* HU08: la pantalla que muestra las notificaciones del profesor */}
+                <Route path="/notificaciones" element={<NotificationsPage />} />
                 {/* El registro se abre como ventana sobre el inicio, como en el prototipo */}
                 <Route
                   path="/products/new"
