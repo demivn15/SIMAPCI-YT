@@ -7,10 +7,12 @@
 > disparó, con su método y código de estado leídos de la pestaña Network. **Nada de esto está
 > simulado:** son llamadas HTTP reales al backend real.
 
-> **Sobre los assets:** este `DEMO2/` versiona solo los documentos (`.md`) para mantener el repo
-> ligero. Los binarios que se citan abajo (6 GIFs, 16 capturas y los 3 exports de ejemplo, ~8.9 MB)
-> **no están en el repo**: quedan en el disco local en `demo-video/DEMO_ASSETS/` (`gifs/`,
-> `capturas/`, `exports-ejemplo/`). Pídelos a quien preparó la demo si los necesitas para el video.
+> **Sobre los assets:** este `DEMO2/` versiona los documentos (`.md`) y el **video ensamblado**
+> `SIMAPCI-demo2.mp4` (~1.1 MB, 95 s): un recorrido **silencioso** de los flujos reales capturados,
+> con carátulas de sección en español, montado por concatenación de los GIFs con `ffmpeg` (no es una
+> grabación narrada/editada). Los binarios de respaldo que se citan abajo (6 GIFs, 16 capturas y los
+> 3 exports de ejemplo, ~8.9 MB) **no están en el repo**: quedan en el disco local en
+> `demo-video/DEMO_ASSETS/` (`gifs/`, `capturas/`, `exports-ejemplo/`).
 
 ---
 
