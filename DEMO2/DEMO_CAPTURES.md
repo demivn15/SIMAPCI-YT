@@ -7,12 +7,17 @@
 > disparó, con su método y código de estado leídos de la pestaña Network. **Nada de esto está
 > simulado:** son llamadas HTTP reales al backend real.
 
-> **Sobre los assets:** este `DEMO2/` versiona los documentos (`.md`) y el **video ensamblado**
-> `SIMAPCI-demo2.mp4` (~1.1 MB, 95 s): un recorrido **silencioso** de los flujos reales capturados,
-> con carátulas de sección en español, montado por concatenación de los GIFs con `ffmpeg` (no es una
-> grabación narrada/editada). Los binarios de respaldo que se citan abajo (6 GIFs, 16 capturas y los
-> 3 exports de ejemplo, ~8.9 MB) **no están en el repo**: quedan en el disco local en
-> `demo-video/DEMO_ASSETS/` (`gifs/`, `capturas/`, `exports-ejemplo/`).
+> **Sobre el video:** `SIMAPCI-demo2.mp4` (~0.6 MB, ~54 s) es el **complemento** de la demo 1
+> (`DEMO/SIMAPCI-demo.mp4`): muestra **solo las demostraciones que la demo 1 no incluye**, para no
+> repetir lo ya grabado. Recorrido **silencioso** (no narrado), con carátulas de sección:
+>   1. **HU11 — descarga funcionando** (CSV/XLSX/PDF, `200`); en la demo 1 aparecía «no disponible» (`404`).
+>   2. **HU08 — pantalla de notificaciones** en el frontend; la demo 1 lo mostró vía Swagger (la pantalla no existía).
+>   3. **Autenticación — cierre de sesión y ruta protegida** (`401`); la demo 1 solo hace el primer login.
+>
+> El resto de flujos (métricas, catálogo+filtros, registro con DOI, carga de PDF, comparar docentes)
+> **ya están en la demo 1**, así que no se repiten aquí. Los binarios de respaldo que se citan abajo
+> (6 GIFs, 16 capturas y los 3 exports de ejemplo, ~8.9 MB) **no están en el repo**: quedan en el
+> disco local en `demo-video/DEMO_ASSETS/`.
 
 ---
 
