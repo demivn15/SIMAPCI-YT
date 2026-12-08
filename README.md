@@ -298,8 +298,10 @@ The QA suite turns each Jira test case into an automated test and runs the team'
 | PGPCECMC-121 | PR-HU12-01 · ORCID import persists, keeps its source and does not duplicate | `tests/acceptance/test_pr_hu12_01.py` |
 | PGPCECMC-122 | PR-HU12-02 · Council approves and rejects manual publications | `tests/acceptance/test_pr_hu12_02.py` |
 | PGPCECMC-123 | PR-HU12-03 · Review without permission and manual entry of an imported DOI | `tests/acceptance/test_pr_hu12_03.py` |
+| PGPCECMC-115 | PR-HU09-01 · Dashboard metrics match the manual calculation (works, citations and h-index, per professor and for the School) | `tests/acceptance/test_pr_hu09_01.py` |
 | PGPCECMC-31 | T-HU02-07 · Authentication, authorization and response time | `tests/performance/test_t_hu02_07_tiempos.py` |
 | PGPCECMC-50 | T-HU05-04 · Pagination and read-query optimization of the consolidated catalogue (composite index and response times under load) | `tests/performance/test_t_hu05_04_tiempos.py` |
+| PGPCECMC-118 | PR-HU10-02 · The period total rises by exactly one when a new publication is registered and verified | `tests/acceptance/test_pr_hu10_02.py` |
 | PGPCECMC-80 | T-HU10-04 · The school total stays consistent with its timeline and quartile breakdown when new products are registered, verified or rejected (and under period filters) | `tests/acceptance/test_t_hu10_04_consistencia_total.py` |
 | PGPCECMC-23 / 24 | T-HU01-06 / 07 · Registration confirmation and result messages | `frontend/src/pages/LoginPage.test.jsx` |
 

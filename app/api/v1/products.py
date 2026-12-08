@@ -4,7 +4,7 @@ Description: API router for managing scientific products, ORCID imports, and cou
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from typing import List, Literal
+from typing import Annotated, List, Literal
 
 from app.api.deps import get_current_professor, get_current_reviewer, require_roles
 from app.db.session import get_db
@@ -99,16 +99,50 @@ def check_product_existence(
     )
 
 
+# Filtros públicos del catálogo (HU06) - T-HU11-02 (PGPCECMC-84).
+# Cada parámetro se valida en un único lugar: el listado (/catalog) y la descarga de HU11 declaran
+# estos mismos tipos, así ambos aceptan los mismos parámetros con las mismas reglas (422 si alguno
+# no es válido) y no hay una segunda copia de las validaciones.
+# No se usa una subdependencia (Depends) a propósito: con los dependency_overrides de las pruebas,
+# FastAPI le sumaba ~2,5 ms a cada petición del listado (medido con PR-HU05-02, de rendimiento).
+CatalogQ = Annotated[
+    str | None, Query(max_length=120, description="Búsqueda en título, autores e identificadores")
+]
+CatalogType = Annotated[Literal["publicacion", "proyecto"] | None, Query()]
+CatalogOwnerId = Annotated[str | None, Query(max_length=36)]
+CatalogYear = Annotated[int | None, Query(ge=1, le=9999)]
+CatalogResearchLine = Annotated[str | None, Query(max_length=255)]
+
+
+def catalog_criteria(
+    q: str | None,
+    type: str | None,
+    owner_id: str | None,
+    year_from: int | None,
+    year_to: int | None,
+    research_line: str | None,
+) -> CatalogCriteria:
+    """Arma los criterios del catálogo con los parámetros ya validados por los tipos de arriba."""
+    return CatalogCriteria(
+        q=q,
+        product_type=type,
+        owner_id=owner_id,
+        year_from=year_from,
+        year_to=year_to,
+        research_line=research_line,
+    )
+
+
 @router.get("/catalog", response_model=CatalogListResponse, status_code=status.HTTP_200_OK)
 def get_consolidated_catalog(
     limit: int = Query(default=20, ge=1, le=MAX_CATALOG_PAGE_SIZE, description="Tamaño de la página"),
     offset: int = Query(default=0, ge=0, description="Cuántos productos saltar"),
-    q: str | None = Query(default=None, max_length=120, description="Búsqueda en título, autores e identificadores"),
-    type: Literal["publicacion", "proyecto"] | None = Query(default=None),
-    owner_id: str | None = Query(default=None, max_length=36),
-    year_from: int | None = Query(default=None, ge=1, le=9999),
-    year_to: int | None = Query(default=None, ge=1, le=9999),
-    research_line: str | None = Query(default=None, max_length=255),
+    q: CatalogQ = None,
+    type: CatalogType = None,
+    owner_id: CatalogOwnerId = None,
+    year_from: CatalogYear = None,
+    year_to: CatalogYear = None,
+    research_line: CatalogResearchLine = None,
     db: Session = Depends(get_db),
 ):
     """
@@ -122,14 +156,7 @@ def get_consolidated_catalog(
     respuesta no lleva el dueño ni el expediente de revisión; ver CatalogProductResponse.
     Los filtros opcionales de HU06 se combinan con AND y se aplican antes de paginar.
     """
-    filters = CatalogCriteria(
-        q=q,
-        product_type=type,
-        owner_id=owner_id,
-        year_from=year_from,
-        year_to=year_to,
-        research_line=research_line,
-    )
+    filters = catalog_criteria(q, type, owner_id, year_from, year_to, research_line)
     return CatalogListResponse(
         total=count_catalog(db, filters),
         items=[

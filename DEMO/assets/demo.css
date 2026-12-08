@@ -1,0 +1,7 @@
+/* Estilos compartidos de las páginas propias de la demo (tarjetas y terminal). */
+:root {
+  --demo-font: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --demo-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", "Menlo", monospace;
+  --demo-blue: #1e5fae;
+  --demo-gray: #334155;
+}
