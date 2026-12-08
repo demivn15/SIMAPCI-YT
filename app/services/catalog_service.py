@@ -17,11 +17,12 @@ lo necesite (la vista pública de HU05 y sus filtros de HU06 se construyen sobre
 from dataclasses import dataclass
 from unicodedata import category, normalize
 
-from sqlalchemy import String, cast, func, or_, select
+from sqlalchemy import Select, String, cast, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.product import Product
+from app.models.product_bibliometrics import ProductBibliometrics
 from app.models.user import User
 from app.schemas.product import OTHER_RESEARCH_LINE, RESEARCH_LINES
 from app.services.product_identity_service import PUBLIC_STATUS
@@ -130,6 +131,25 @@ def count_catalog(db: Session, filters: CatalogCriteria | None = None) -> int:
     ) or 0
 
 
+def catalog_query(filters: CatalogCriteria | None = None) -> Select[tuple[Product]]:
+    """Consulta filtrada del catálogo, ordenada y SIN paginar - T-HU11-02 (PGPCECMC-84).
+
+    Es la única definición de «qué productos y en qué orden» para cualquier vista del catálogo:
+    el listado de HU05/HU06 le agrega la página y la descarga de HU11 la recorre completa. Así,
+    lo que se descarga es exactamente lo que se ve con esos filtros (CA16), sin una segunda
+    copia de las reglas que pueda desalinearse.
+
+    Orden: año y, dentro del mismo año, fecha de registro (la producción más reciente primero).
+    El `id` desempata para que el orden sea estable entre una página y la siguiente.
+    """
+    filters = filters or CatalogCriteria()
+    return (
+        select(Product)
+        .where(*_catalog_conditions(filters))
+        .order_by(Product.year.desc(), Product.created_at.desc(), Product.id.desc())
+    )
+
+
 def list_catalog(
     db: Session,
     limit: int = 20,
@@ -138,19 +158,92 @@ def list_catalog(
 ) -> list[Product]:
     """Página del catálogo consolidado, de la producción más reciente a la más antigua.
 
-    Se ordena por año y, dentro del mismo año, por fecha de registro: es el orden con el que
-    se lee una producción científica. Se pagina porque el catálogo solo crece.
+    Se pagina porque el catálogo solo crece. El filtro y el orden vienen de `catalog_query`.
     """
-    filters = filters or CatalogCriteria()
-    return list(
-        db.scalars(
-            select(Product)
-            .where(*_catalog_conditions(filters))
-            .order_by(Product.year.desc(), Product.created_at.desc(), Product.id.desc())
-            .limit(limit)
-            .offset(offset)
-        )
+    return list(db.scalars(catalog_query(filters).limit(limit).offset(offset)))
+
+
+# --- Contenido de la descarga (HU11) ---------------------------------------------------------
+
+# Columnas del archivo descargado, en orden fijo. Son los datos públicos de la obra: igual que
+# CatalogProductResponse, NO incluyen el dueño (`owner_id`) ni el expediente de revisión
+# (`reviewed_by`, `reviewed_at`, `review_reason`). Generar CSV, Excel y PDF a partir de estas
+# filas es T-HU11-03 a T-HU11-05.
+EXPORT_COLUMNS: tuple[str, ...] = (
+    "type",
+    "title",
+    "authors",
+    "year",
+    "research_line",
+    "venue",
+    "doi",
+    "work_type",
+    "issn",
+    "publisher",
+    "volume",
+    "issue",
+    "pages",
+    "research_type",
+    "affiliation_type",
+    "project_code",
+    "project_status",
+    "principal_investigator",
+    "end_year",
+    "citations",
+)
+
+AUTHORS_SEPARATOR = "; "
+
+# Tope de filas de una descarga. El catálogo de la ECMC tiene alrededor de mil obras: el tope deja
+# margen amplio y evita que una sola petición arme un archivo sin límite en memoria. Qué responder
+# al usuario cuando se supera (y el manejo de volúmenes grandes en general) es T-HU11-06.
+MAX_EXPORT_ROWS = 10_000
+
+ExportRow = dict[str, str | int]
+
+
+class CatalogExportTooLarge(Exception):
+    """La descarga pedida supera MAX_EXPORT_ROWS. No se recorta en silencio: un archivo con una
+    parte de los resultados haría creer que esa es toda la producción con esos filtros."""
+
+    def __init__(self, limit: int):
+        self.limit = limit
+        super().__init__(f"La descarga supera el máximo de {limit} filas.")
+
+
+def _export_row(product: Product, citations: int | None) -> ExportRow:
+    """Una fila plana. Un dato que falta queda vacío (""), nunca 0: en particular, unas citas
+    desconocidas (NULL) no son «cero citas» (regla de D-HU09-01)."""
+    values: dict[str, object] = {
+        column: getattr(product, column) for column in EXPORT_COLUMNS if column not in ("authors", "citations")
+    }
+    values["authors"] = AUTHORS_SEPARATOR.join(product.authors or [])
+    values["citations"] = citations
+    return {column: "" if values[column] is None else values[column] for column in EXPORT_COLUMNS}
+
+
+def catalog_export_rows(
+    db: Session,
+    filters: CatalogCriteria | None = None,
+    max_rows: int = MAX_EXPORT_ROWS,
+) -> list[ExportRow]:
+    """Filas del catálogo filtrado para descargar - T-HU11-02 (PGPCECMC-84).
+
+    Mismos productos y mismo orden que el listado con esos filtros (usa `catalog_query`), pero
+    todas las páginas. Las citas se toman de `product_bibliometrics` con un LEFT JOIN: una obra
+    sin indicadores sigue saliendo, con las citas vacías. Con filtros sin coincidencias devuelve
+    una lista vacía. Lanza CatalogExportTooLarge si hay más de `max_rows` productos.
+    """
+    query = (
+        catalog_query(filters)
+        .outerjoin(ProductBibliometrics, ProductBibliometrics.product_id == Product.id)
+        .add_columns(ProductBibliometrics.citations)
+        .limit(max_rows + 1)  # una fila de más basta para saber si se superó el tope
     )
+    rows = db.execute(query).all()
+    if len(rows) > max_rows:
+        raise CatalogExportTooLarge(max_rows)
+    return [_export_row(product, citations) for product, citations in rows]
 
 
 def list_catalog_professors(db: Session) -> list[dict[str, str]]:

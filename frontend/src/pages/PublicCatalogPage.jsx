@@ -3,12 +3,14 @@
  * T-HU06-05 (PGPCECMC-57): filtros aplicados al listado y reflejados en la URL (CA16, CA18).
  *
  * Los filtros y la página viven en la URL (RFL-05): se pueden compartir, el botón «Atrás»
- * del navegador funciona y la descarga de HU11 podrá reutilizar la misma consulta.
+ * del navegador funciona y la descarga de HU11 reutiliza la misma consulta.
+ * T-HU11-01 (PGPCECMC-83): control «Descargar» con selector de formato (CatalogDownload).
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, SearchX } from 'lucide-react';
+import CatalogDownload from '../components/catalog/CatalogDownload';
 import CatalogFilters from '../components/catalog/CatalogFilters';
 import CatalogList from '../components/catalog/CatalogList';
 import {
@@ -131,9 +133,13 @@ export default function PublicCatalogPage() {
       />
 
       <div className="catalog-results">
-        <p ref={resultsRef} tabIndex={-1} className="catalog-count" aria-live="polite">
-          {hasCurrentData ? resultCountLabel(data.total) : ''}
-        </p>
+        <div className="catalog-results-bar">
+          <p ref={resultsRef} tabIndex={-1} className="catalog-count" aria-live="polite">
+            {hasCurrentData ? resultCountLabel(data.total) : ''}
+          </p>
+          {/* HU11: descarga con los mismos filtros de la URL; sin resultados no hay qué descargar. */}
+          <CatalogDownload filters={filters} disabled={!hasCurrentData || data.total === 0} />
+        </div>
 
         {(productsQuery.isPending || productsQuery.isPlaceholderData) && (
           <div className="catalog-loading" role="status">

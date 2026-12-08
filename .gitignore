@@ -68,3 +68,9 @@ logs/
 *~
 .DS_Store
 Thumbs.db
+
+# Video demo (DEMO/): solo se versionan el código, los assets y el MP4 final
+DEMO/build/
+DEMO/node_modules/
+DEMO/test-results/
+DEMO/playwright-report/
