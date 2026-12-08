@@ -11,7 +11,8 @@ prueba qué devuelve el endpoint:
   * 204 cuando ningún producto coincide con los filtros (sin cuerpo), para distinguirlo de 404.
   * 413 cuando se supera el tope de filas (CatalogExportTooLarge), en vez de recortar (T-HU11-06).
   * 422 cuando el formato (u otro parámetro) no es válido.
-  * 501 mientras Excel y PDF no estén implementados (generación en 85-87).
+
+Los tres formatos (CSV, Excel y PDF) se prueban en test_t_hu11_04_05_formatos.py.
 
 Base de datos: la SQLite en memoria de conftest (db_session).
 """
@@ -149,14 +150,6 @@ def test_cp03_sin_coincidencias_devuelve_204_sin_cuerpo(publico, catalogo):
 def test_cp04_formato_invalido_o_ausente_da_422(publico, catalogo, params):
     """CP-04 · `format` es obligatorio y solo admite csv|xlsx|pdf; cualquier otra cosa da 422."""
     assert publico.get(EXPORT_URL, params=params).status_code == 422
-
-
-@pytest.mark.parametrize("formato", ["xlsx", "pdf"])
-def test_cp05_excel_y_pdf_todavia_no_disponibles_dan_501(publico, catalogo, formato):
-    """CP-05 · Mientras la generación de Excel y PDF (85-87) no esté, esos formatos dan 501."""
-    respuesta = publico.get(EXPORT_URL, params={"format": formato})
-
-    assert respuesta.status_code == 501
 
 
 def test_cp06_superar_el_tope_de_volumen_da_413(publico, catalogo, monkeypatch):
