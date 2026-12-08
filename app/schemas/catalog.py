@@ -3,9 +3,11 @@ File: catalog.py
 Description: Esquemas del catálogo consolidado - T-HU12-04 (PGPCECMC-97). Criterios CA34 y CA36.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
+
+from app.schemas.product import ProjectMember
 
 
 class CatalogProductResponse(BaseModel):
@@ -48,6 +50,16 @@ class CatalogProductResponse(BaseModel):
     end_year: int | None = None
     funding_type: str | None = None
     funding_entity: str | None = None
+    # Formulario de inicio de proyectos (0010)
+    research_group: str | None = None
+    in_network: bool | None = None
+    network_description: str | None = None
+    intercultural_approach: bool | None = None
+    intercultural_description: str | None = None
+    cine_field: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    members: list[ProjectMember] | None = None
     # Trazabilidad de HU12: de dónde salió la obra consolidada ('manual' revisada u 'orcid').
     source: str
     created_at: datetime

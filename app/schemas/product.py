@@ -8,6 +8,16 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.product import AFFILIATION_TYPES, FUNDING_TYPES, RESEARCH_TYPES, WORK_TYPES
+from app.models.project_format import (
+    CINE_FIELDS,
+    MAX_PROJECT_ABSTRACT_WORDS,
+    MAX_PROJECT_MEMBERS,
+    MAX_PROJECT_MONTHS,
+    MIN_PROJECT_MONTHS,
+    PROJECT_MEMBER_ROLES,
+    RESEARCH_GROUPS,
+    duration_months,
+)
 from app.models.product_bibliometrics import QUARTILES
 from app.utils.identifiers import is_valid_doi, normalize_doi, normalize_project_code
 
@@ -31,7 +41,9 @@ OTHER_RESEARCH_LINE = "Otra"
 # Campos que solo tienen sentido en una obra o en un proyecto: se vacían en el otro tipo.
 PUBLICATION_ONLY_FIELDS = ("doi", "venue", "work_type", "issn", "publisher", "volume", "issue", "pages",
                            "sjr_quartile", "citations")
-PROJECT_ONLY_FIELDS = ("project_status", "principal_investigator", "end_year", "funding_type", "funding_entity")
+PROJECT_ONLY_FIELDS = ("project_status", "principal_investigator", "end_year", "funding_type", "funding_entity",
+                       "research_group", "in_network", "network_description", "intercultural_approach",
+                       "intercultural_description", "cine_field", "start_date", "end_date", "members")
 
 
 def resolve_research_line(line: str, other: str | None) -> str:
@@ -73,6 +85,32 @@ def _canonical_doi(value: str | None) -> str | None:
     return doi
 
 
+class ProjectMember(BaseModel):
+    """Integrante del proyecto (formulario de inicio de proyectos): nombre, rol e institución."""
+
+    name: str = Field(min_length=1, max_length=255)
+    role: str | None = None
+    institution: str | None = Field(default=None, max_length=255)
+
+    @field_validator("name")
+    @classmethod
+    def name_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Member name is required.")
+        return value
+
+    @field_validator("role")
+    @classmethod
+    def role_in_catalog(cls, value: str | None) -> str | None:
+        return _choice(value, PROJECT_MEMBER_ROLES, "Member role")
+
+    @field_validator("institution")
+    @classmethod
+    def institution_empty_as_none(cls, value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
+
+
 class ProductCreate(BaseModel):
     type: Literal["publicacion", "proyecto"]
     title: str = Field(min_length=1, max_length=500)
@@ -103,6 +141,16 @@ class ProductCreate(BaseModel):
     end_year: int | None = None
     funding_type: str | None = None
     funding_entity: str | None = Field(default=None, max_length=255)
+    # Formulario de registro de inicio de proyectos (pedido del cliente, migración 0010)
+    research_group: str | None = None
+    in_network: bool | None = None
+    network_description: str | None = Field(default=None, max_length=2000)
+    intercultural_approach: bool | None = None
+    intercultural_description: str | None = Field(default=None, max_length=2000)
+    cine_field: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    members: list[ProjectMember] | None = Field(default=None, max_length=MAX_PROJECT_MEMBERS)
 
     @field_validator("title")
     @classmethod
@@ -141,7 +189,7 @@ class ProductCreate(BaseModel):
 
     @field_validator(
         "abstract", "venue", "project_code", "research_line_other", "issn", "publisher", "volume", "issue",
-        "pages", "principal_investigator", "funding_entity",
+        "pages", "principal_investigator", "funding_entity", "network_description", "intercultural_description",
     )
     @classmethod
     def empty_as_none(cls, value: str | None) -> str | None:
@@ -166,6 +214,21 @@ class ProductCreate(BaseModel):
     @classmethod
     def funding_type_in_catalog(cls, value: str | None) -> str | None:
         return _choice(value, FUNDING_TYPES, "Funding type")
+
+    @field_validator("research_group")
+    @classmethod
+    def research_group_in_catalog(cls, value: str | None) -> str | None:
+        return _choice(value, RESEARCH_GROUPS, "Research group")
+
+    @field_validator("cine_field")
+    @classmethod
+    def cine_field_in_catalog(cls, value: str | None) -> str | None:
+        return _choice(value, CINE_FIELDS, "CINE field")
+
+    @field_validator("members")
+    @classmethod
+    def members_empty_as_none(cls, value: list[ProjectMember] | None) -> list[ProjectMember] | None:
+        return value or None
 
     @field_validator("sjr_quartile")
     @classmethod
@@ -195,6 +258,7 @@ class ProductCreate(BaseModel):
                 raise ValueError("Invalid project status.")
             if self.end_year is not None and self.end_year < self.year:
                 raise ValueError("End year cannot be before the start year.")
+            self._check_project_format()
             # RU-03 (T-HU07-02): misma forma que usa la verificación de existencia
             self.project_code = normalize_project_code(self.project_code)
             for name in PUBLICATION_ONLY_FIELDS:
@@ -204,6 +268,45 @@ class ProductCreate(BaseModel):
             for name in PROJECT_ONLY_FIELDS:
                 setattr(self, name, None)
         return self
+
+    def _check_project_format(self) -> None:
+        """Reglas del formulario de inicio de proyectos. Todo es opcional, pero si se indica:
+
+        - asociado a una red o con enfoque intercultural, se describe cómo;
+        - la fecha de inicio es del año de inicio y la de fin, del año de fin (si se indicó);
+        - la ejecución dura de 6 a 24 meses;
+        - el resumen tiene como máximo 200 palabras.
+        """
+        if self.in_network:
+            if not self.network_description:
+                raise ValueError("Describe the network the project is associated with.")
+        else:
+            self.network_description = None
+        if self.intercultural_approach:
+            if not self.intercultural_description:
+                raise ValueError("Describe the project's intercultural approach.")
+        else:
+            self.intercultural_description = None
+
+        if self.start_date is not None and self.start_date.year != self.year:
+            raise ValueError("The start date must be in the start year.")
+        if self.end_date is not None:
+            if self.end_year is not None and self.end_date.year != self.end_year:
+                raise ValueError("The end date must be in the end year.")
+            self.end_year = self.end_date.year
+            if self.end_year > date.today().year + MAX_PROJECT_YEARS_AHEAD:
+                raise ValueError(f"End year must be at most {date.today().year + MAX_PROJECT_YEARS_AHEAD}.")
+        if self.start_date is not None and self.end_date is not None:
+            if self.end_date < self.start_date:
+                raise ValueError("The end date cannot be before the start date.")
+            months = duration_months(self.start_date, self.end_date)
+            if not MIN_PROJECT_MONTHS <= months <= MAX_PROJECT_MONTHS:
+                raise ValueError(
+                    f"The project must last between {MIN_PROJECT_MONTHS} and {MAX_PROJECT_MONTHS} months."
+                )
+
+        if self.abstract and len(self.abstract.split()) > MAX_PROJECT_ABSTRACT_WORDS:
+            raise ValueError(f"The project abstract must have at most {MAX_PROJECT_ABSTRACT_WORDS} words.")
 
     def product_columns(self) -> dict:
         """Lo que va a la tabla `products` (los indicadores van a `product_bibliometrics`)."""
@@ -311,6 +414,15 @@ class ProductResponse(BaseModel):
     end_year: int | None = None
     funding_type: str | None = None
     funding_entity: str | None = None
+    research_group: str | None = None
+    in_network: bool | None = None
+    network_description: str | None = None
+    intercultural_approach: bool | None = None
+    intercultural_description: str | None = None
+    cine_field: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    members: list[ProjectMember] | None = None
 
     # Nuevos campos de trazabilidad (HU12)
     source: str

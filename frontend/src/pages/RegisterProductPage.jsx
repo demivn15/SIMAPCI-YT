@@ -20,6 +20,11 @@
  * tipo de afiliación, cuartil y citas (para que la obra sume en las estadísticas) y el formato
  * de proyecto (investigador principal, fin previsto y financiamiento). Todos son opcionales
  * salvo el texto de «Otra», así que el registro de antes sigue funcionando igual.
+ *
+ * El proyecto sigue el formulario oficial de registro de inicio de proyectos de la Dirección de
+ * Investigación (migración 0010): director, grupo de investigación, fechas de inicio y fin (de 6
+ * a 24 meses), red, enfoque intercultural, campo CINE, integrantes con su rol y resumen de máximo
+ * 200 palabras. Esos campos están en components/products/ProjectFormatFields.jsx.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -57,6 +62,9 @@ import {
   uploadAndExtractPdf,
 } from '../services/productService';
 import { validateFileClientSide } from '../utils/fileValidation';
+import ProjectFormatFields from '../components/products/ProjectFormatFields';
+import { MAX_PROJECT_ABSTRACT_WORDS, countWords } from '../constants/projectFormat';
+import { projectMembers, validateProjectFormat, yesNo } from '../utils/projectFormat';
 
 const EMPTY_FORM = {
   type: 'publicacion',
@@ -83,9 +91,19 @@ const EMPTY_FORM = {
   projectCode: '',
   projectStatus: 'activo',
   principalInvestigator: '',
-  endYear: '',
   fundingType: '',
   fundingEntity: '',
+  // Formulario de inicio de proyectos (0010)
+  researchGroup: '',
+  startDate: '',
+  endDate: '',
+  inNetwork: '',
+  networkDescription: '',
+  interculturalApproach: '',
+  interculturalDescription: '',
+  cineField: '',
+  // Rol e institución de cada investigador participante, por nombre
+  memberRoles: {},
 };
 
 // Campos que puede precargar la consulta por DOI (HU03, CA07): siempre una publicación.
@@ -101,8 +119,6 @@ const PDF_AUTOFILL_FIELDS = {
 };
 
 const CURRENT_YEAR = new Date().getFullYear();
-// Un proyecto puede planificarse a varios años (mismo límite que la API).
-const MAX_PROJECT_YEARS_AHEAD = 20;
 
 const labelClass = 'field-label';
 
@@ -196,13 +212,10 @@ function validate(form) {
     const citations = Number(form.citations);
     if (!Number.isInteger(citations) || citations < 0) errors.citations = 'Las citas deben ser un número entero desde 0.';
   }
-  if (form.type === 'proyecto' && form.endYear.trim()) {
-    const endYear = Number(form.endYear);
-    const maxYear = CURRENT_YEAR + MAX_PROJECT_YEARS_AHEAD;
-    if (!Number.isInteger(endYear) || endYear < 1900 || endYear > maxYear) {
-      errors.endYear = `Ingresa un año entre 1900 y ${maxYear}.`;
-    } else if (Number.isInteger(year) && endYear < year) {
-      errors.endYear = 'El proyecto no puede terminar antes de empezar.';
+  if (form.type === 'proyecto') {
+    Object.assign(errors, validateProjectFormat(form));
+    if (countWords(form.abstract) > MAX_PROJECT_ABSTRACT_WORDS) {
+      errors.abstract = `El resumen del proyecto tiene como máximo ${MAX_PROJECT_ABSTRACT_WORDS} palabras.`;
     }
   }
 
@@ -245,9 +258,20 @@ function toPayload(form) {
     project_code: isPublication ? null : form.projectCode.trim().toUpperCase(),
     project_status: isPublication ? null : form.projectStatus,
     principal_investigator: onlyProject(optional(form.principalInvestigator)),
-    end_year: onlyProject(form.endYear.trim() ? Number(form.endYear) : null),
     funding_type: onlyProject(form.fundingType || null),
     funding_entity: onlyProject(optional(form.fundingEntity)),
+    // Formulario de inicio de proyectos: el año de fin sale de la fecha de fin (lo calcula la API)
+    research_group: onlyProject(form.researchGroup || null),
+    start_date: onlyProject(form.startDate || null),
+    end_date: onlyProject(form.endDate || null),
+    in_network: onlyProject(yesNo(form.inNetwork)),
+    network_description: onlyProject(form.inNetwork === 'si' ? optional(form.networkDescription) : null),
+    intercultural_approach: onlyProject(yesNo(form.interculturalApproach)),
+    intercultural_description: onlyProject(
+      form.interculturalApproach === 'si' ? optional(form.interculturalDescription) : null,
+    ),
+    cine_field: onlyProject(form.cineField || null),
+    members: onlyProject(projectMembers(form)),
   };
 }
 
@@ -936,22 +960,14 @@ export default function RegisterProductPage() {
                       </div>
                     </div>
 
-                    {/* Formato de proyecto (pedido del cliente) */}
-                    <div className="grid-2">
-                      <div>
-                        <label htmlFor="principalInvestigator" className={labelClass}>
-                          Investigador principal
-                        </label>
-                        <input {...fieldProps('principalInvestigator')} type="text" maxLength={255} />
-                      </div>
-                      <div>
-                        <label htmlFor="endYear" className={labelClass}>
-                          Fin previsto (año)
-                        </label>
-                        <input {...fieldProps('endYear')} type="text" inputMode="numeric" maxLength={4} placeholder="p. ej., 2027" />
-                        <FieldError id="endYear-error" message={errors.endYear} />
-                      </div>
-                    </div>
+                    {/* Formulario oficial de inicio de proyectos (pedido del cliente) */}
+                    <ProjectFormatFields
+                      form={form}
+                      setField={setField}
+                      fieldProps={fieldProps}
+                      errors={errors}
+                      disabled={isSaving}
+                    />
                     <div className="grid-2">
                       <div>
                         <label htmlFor="fundingType" className={labelClass}>
@@ -976,7 +992,20 @@ export default function RegisterProductPage() {
                     Resumen
                     <PrefilledBadge show={prefilled.includes('abstract')} />
                   </label>
-                  <textarea {...fieldProps('abstract')} rows={4} />
+                  {!isPublication && (
+                    <p className="field-hint" id="abstract-hint">
+                      Máximo {MAX_PROJECT_ABSTRACT_WORDS} palabras ({countWords(form.abstract)} escritas).
+                    </p>
+                  )}
+                  <textarea
+                    {...fieldProps('abstract')}
+                    rows={4}
+                    aria-describedby={
+                      [!isPublication && 'abstract-hint', errors.abstract && 'abstract-error'].filter(Boolean).join(' ') ||
+                      undefined
+                    }
+                  />
+                  <FieldError id="abstract-error" message={errors.abstract} />
                 </div>
 
                 <p className="form-note">

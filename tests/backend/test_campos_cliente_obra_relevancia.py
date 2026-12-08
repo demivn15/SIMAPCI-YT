@@ -4,7 +4,7 @@ Cambios pedidos por el cliente en la revisión del proyecto (migración 0008):
 - «Obra de relevancia» en vez de «publicación», con subtipo (artículo, capítulo de libro,
   proceedings…) y los datos de la edición.
 - Línea de investigación «Otra», con el texto que escribe el profesor.
-- Tipo de investigación y tipo de afiliación.
+- Tipo de investigación (lista oficial desde la migración 0010) y tipo de afiliación.
 - Formato de proyecto: investigador principal, año de fin y financiamiento.
 - Registro manual completo: lo que se registra a mano (incluidos cuartil y citas) se refleja en
   el catálogo y en las estadísticas, igual que lo cargado desde la base consolidada.
@@ -28,7 +28,7 @@ OBRA = {
     "authors": ["Hubert Farnsworth", "Ana Morales"],
     "year": 2025,
     "research_line": "Inteligencia artificial",
-    "research_type": "empirica",
+    "research_type": "aplicada",
     "affiliation_type": "yachay_y_otra",
     "doi": "10.1007/978-3-031-00001-1_7",
     "venue": "Advances in Computing for Agriculture",
@@ -46,7 +46,7 @@ PROYECTO = {
     "authors": ["Hubert Farnsworth", "Luis Paredes"],
     "year": 2024,
     "research_line": "Ecuaciones diferenciales, análisis matemático, modelamiento y optimización",
-    "research_type": "desarrollo_tecnologico",
+    "research_type": "desarrollo_experimental",
     "affiliation_type": "solo_yachay",
     "project_code": "ecmc-inv-2024-11",
     "project_status": "activo",
@@ -117,6 +117,7 @@ def test_los_campos_nuevos_son_opcionales(client):
     [
         ("work_type", "tesis"),
         ("research_type", "cuantica"),
+        ("research_type", "empirica"),  # lista anterior a la oficial
         ("affiliation_type", "yachay"),
         ("sjr_quartile", "Q5"),
         ("citations", -1),
