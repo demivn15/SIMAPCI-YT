@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # Grupo del decano (opcional): sus miembros entran con rol «dean», que además de lo del
     # profesor tiene «Comparar docentes». Sin valor, nadie entra como decano.
     LDAP_DEAN_GROUP_CN: str | None = None
+    # Dominio de correo que acepta el login (CA02, PR-HU01-01 CP-05). En producción,
+    # "yachaytech.edu.ec": un correo de otro dominio se rechaza aunque el directorio lo entregue.
+    # Sin valor no se comprueba, porque el LDAP de prueba usa correos @planetexpress.com.
+    LDAP_ALLOWED_EMAIL_DOMAIN: str | None = None
 
     COOKIE_SECURE: bool = False
 

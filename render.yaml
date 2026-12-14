@@ -25,3 +25,5 @@ services:
         sync: false
       - key: LDAP_PROFESSOR_GROUP_CN
         sync: false
+      - key: LDAP_ALLOWED_EMAIL_DOMAIN
+        value: yachaytech.edu.ec
