@@ -15,6 +15,11 @@ Reglas:
   se mide por institución y país, no por persona.
 - Las comunidades usan Louvain con semilla fija (42) para que el resultado sea el mismo en cada
   consulta; se numeran por tamaño (la 0 es la mayor).
+- Con filtro de departamento, las redes de Colaboraciones muestran solo a los profesores de ese
+  departamento y las relaciones entre ellos. Las obras se filtran igual que en las demás métricas,
+  pero un coautor de otro departamento no entra a la red.
+- Las obras «Por clasificar» no son una línea de investigación: no entran a la red de líneas ni
+  definen la línea principal de un profesor que tiene obras clasificadas.
 
 Sin caché: con unas 800 obras y unas 30 personas, el grafo y todas sus centralidades se
 calculan en milisegundos. Si el catálogo crece, se puede cachear por combinación de filtros
@@ -51,6 +56,7 @@ DEFAULT_PERIODS: tuple[tuple[int, int], ...] = ((2014, 2018), (2019, 2022), (202
 DEFAULT_INSTITUTION_MIN_COUNT = 3
 TOP_PARTNERS = 10
 HOME_COUNTRY = "EC"
+UNCLASSIFIED_LINE = "Por clasificar"  # obras de la base consolidada sin línea (scripts/demo/seed_ecmc_orcid.py)
 _PERIOD = re.compile(r"^\s*(\d{4})\s*-\s*(\d{4})\s*$")
 
 
@@ -61,6 +67,12 @@ def _round(value: float | None) -> float | None:
 # ---------------------------------------------------------------------------
 # 1. Grafo de coautoría y métricas (funciones puras sobre networkx)
 # ---------------------------------------------------------------------------
+
+def _main_line(lines: Counter) -> str:
+    """Línea más frecuente; «Por clasificar» solo si el profesor no tiene obras clasificadas."""
+    classified = Counter({line: count for line, count in lines.items() if line != UNCLASSIFIED_LINE})
+    return (classified or lines).most_common(1)[0][0]
+
 
 def coauthorship_graph(works: Iterable[_Work], users: dict[str, User]) -> nx.Graph:
     graph = nx.Graph()
@@ -83,9 +95,16 @@ def coauthorship_graph(works: Iterable[_Work], users: dict[str, User]) -> nx.Gra
             full_name=user.full_name,
             department=user.department,
             products=products[professor_id],
-            main_research_line=lines[professor_id].most_common(1)[0][0],
+            main_research_line=_main_line(lines[professor_id]),
         )
     return graph
+
+
+def department_subgraph(graph: nx.Graph, department: str | None) -> nx.Graph:
+    """Solo los profesores del departamento y las relaciones entre ellos (sin filtro, todo el grafo)."""
+    if not department:
+        return graph
+    return graph.subgraph([n for n, data in graph.nodes(data=True) if data["department"] == department]).copy()
 
 
 def detect_communities(graph: nx.Graph) -> list[set]:
@@ -181,9 +200,13 @@ def _edges(graph: nx.Graph) -> list[dict]:
     return sorted(edges, key=lambda e: (-e["weight"], e["source"], e["target"]))
 
 
-def _school_network(db: Session, filters: MetricFilters):
+def _school_network(db: Session, filters: MetricFilters, department_only: bool = False):
+    """Grafo de coautoría. Con `department_only` (vistas de Colaboraciones), el filtro de
+    departamento deja solo a sus profesores; la ficha y la lista de docentes usan el grafo completo."""
     works, users = load_works(db, filters)
     graph = coauthorship_graph(works, users)
+    if department_only:
+        graph = department_subgraph(graph, filters.department)
     communities = detect_communities(graph)
     return works, users, graph, communities, centralities(graph, communities)
 
@@ -195,7 +218,7 @@ def _school_network(db: Session, filters: MetricFilters):
 @cached("network_service.network")
 def network(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     """Métricas del grafo de coautoría y centralidades de cada profesor."""
-    _, _, graph, communities, values = _school_network(db, filters)
+    _, _, graph, communities, values = _school_network(db, filters, department_only=True)
     professors = [
         {
             "id": node,
@@ -233,7 +256,7 @@ def professors_with_network(db: Session, filters: MetricFilters = NO_FILTERS) ->
 
 @cached("network_service.coauthorship")
 def coauthorship(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
-    _, _, graph, communities, values = _school_network(db, filters)
+    _, _, graph, communities, values = _school_network(db, filters, department_only=True)
     nodes = [
         {
             "id": node,
@@ -251,18 +274,27 @@ def coauthorship(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     return {"summary": graph_summary(graph, communities), "nodes": nodes, "edges": _edges(graph)}
 
 
-def _bipartite(works: list[_Work], users: dict[str, User], partners_of, kind: str, prefix: str, min_count: int) -> dict:
+def _in_department(users: dict[str, User], professor_ids: Iterable[str], department: str | None) -> set[str]:
+    """Profesores de la obra que entran a la red: todos, o solo los del departamento filtrado."""
+    return {pid for pid in professor_ids if not department or users[pid].department == department}
+
+
+def _bipartite(
+    works: list[_Work], users: dict[str, User], partners_of, kind: str, prefix: str, min_count: int,
+    department: str | None = None,
+) -> dict:
     """Red bipartita profesor ↔ socio externo (institución o país).
 
     Un socio entra si aparece en al menos `min_count` obras del conjunto filtrado; la arista
-    profesor-socio pesa el número de obras del profesor con ese socio.
+    profesor-socio pesa el número de obras del profesor con ese socio. Con filtro de
+    departamento solo entran los profesores de ese departamento.
     """
     partner_works: Counter = Counter()
     links: Counter = Counter()
     for work in works:
         partners = set(partners_of(work))
         partner_works.update(partners)
-        for professor_id in set(work.credited):
+        for professor_id in _in_department(users, work.credited, department):
             for partner in partners:
                 links[(professor_id, partner)] += 1
     kept = {partner for partner, count in partner_works.items() if count >= min_count}
@@ -299,7 +331,7 @@ def institutions_network(
     works, users = load_works(db, filters)
     result = _bipartite(
         works, users, lambda w: [i for i in w.institutions if is_external_institution(i)],
-        "institution", "inst:", min_count,
+        "institution", "inst:", min_count, filters.department,
     )
     return {"min_count": min_count, **result}
 
@@ -307,18 +339,23 @@ def institutions_network(
 def countries_network(db: Session, filters: MetricFilters = NO_FILTERS, min_count: int = 1) -> dict:
     works, users = load_works(db, filters)
     result = _bipartite(
-        works, users, lambda w: [c for c in w.countries if c and c != HOME_COUNTRY], "country", "country:", min_count
+        works, users, lambda w: [c for c in w.countries if c and c != HOME_COUNTRY], "country", "country:", min_count,
+        filters.department,
     )
     return {"min_count": min_count, **result}
 
 
 def research_lines_network(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
-    """Nodo = línea (tamaño = obras); arista = profesores que publican en ambas líneas."""
-    works, _ = load_works(db, filters)
+    """Nodo = línea (tamaño = obras); arista = profesores que publican en ambas líneas.
+
+    Las obras «Por clasificar» no entran: no son una línea y crearían relaciones falsas.
+    """
+    works, users = load_works(db, filters)
+    works = [w for w in works if w.research_line != UNCLASSIFIED_LINE]
     products = Counter(w.research_line for w in works)
     lines_by_professor: dict[str, set] = defaultdict(set)
     for work in works:
-        for professor_id in work.credited:
+        for professor_id in _in_department(users, work.credited, filters.department):
             lines_by_professor[professor_id].add(work.research_line)
     professors_per_line = Counter(line for lines in lines_by_professor.values() for line in lines)
     shared: Counter = Counter()
@@ -353,13 +390,34 @@ def parse_periods(text: str | None) -> list[tuple[int, int]]:
     return periods
 
 
+def default_periods(works: list[_Work], filters: MetricFilters = NO_FILTERS) -> list[tuple[int, int]]:
+    """Periodos por defecto ajustados a las obras y al filtro de años.
+
+    El primero se amplía hasta la obra más antigua y el último hasta la más reciente, para que
+    ninguna obra quede fuera. Con filtro de años se recortan a ese rango y se omiten los que
+    quedan fuera; si ninguno coincide, el rango del filtro es el único periodo.
+    """
+    periods = [list(period) for period in DEFAULT_PERIODS]
+    years = [w.year for w in works if w.year is not None]
+    if years:
+        periods[0][0] = min(periods[0][0], min(years))
+        periods[-1][1] = max(periods[-1][1], max(years))
+    low = filters.year_from if filters.year_from is not None else periods[0][0]
+    high = filters.year_to if filters.year_to is not None else periods[-1][1]
+    clipped = [(max(start, low), min(end, high)) for start, end in periods if start <= high and end >= low]
+    return clipped or [(low, high)]
+
+
 def periods_network(db: Session, filters: MetricFilters = NO_FILTERS, periods: list[tuple[int, int]] | None = None) -> dict:
-    """Red de coautoría por periodo, para ver cómo crece la colaboración."""
+    """Red de coautoría por periodo, para ver cómo crece la colaboración.
+
+    Sin periodos elegidos se usan los de `default_periods`.
+    """
     works, users = load_works(db, filters)
     result = []
-    for start, end in periods or DEFAULT_PERIODS:
+    for start, end in periods or default_periods(works, filters):
         subset = [w for w in works if start <= w.year <= end]
-        graph = coauthorship_graph(subset, users)
+        graph = department_subgraph(coauthorship_graph(subset, users), filters.department)
         communities = detect_communities(graph)
         values = centralities(graph, communities)
         nodes = [
