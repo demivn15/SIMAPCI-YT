@@ -221,7 +221,7 @@ def export_catalog(
         rows = catalog_export_rows(db, filters)
     except CatalogExportTooLarge as exc:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=413,  # Content Too Large; el nombre de la constante cambia según la versión de Starlette
             detail=(
                 f"La descarga supera el máximo de {exc.limit} filas. "
                 "Acote la búsqueda con los filtros."

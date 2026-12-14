@@ -135,11 +135,13 @@ def test_migration_0002_creates_the_products_table(tmp_path, monkeypatch):
 
     command.upgrade(config, "head")
 
-    inspector = inspect(create_engine(db_url))
+    engine = create_engine(db_url)
+    inspector = inspect(engine)
     assert "products" in inspector.get_table_names()
     assert {c["name"] for c in inspector.get_columns("products")} == {c.name for c in Product.__table__.columns}
     unique_indexes = {i["name"] for i in inspector.get_indexes("products") if i["unique"]}
     assert {"ix_products_doi", "ix_products_project_code"} <= unique_indexes
 
     command.downgrade(config, "0001")
-    assert "products" not in inspect(create_engine(db_url)).get_table_names()
+    assert "products" not in inspect(engine).get_table_names()
+    engine.dispose()  # cierra la conexión del archivo SQLite (antes quedaba abierta: ResourceWarning)

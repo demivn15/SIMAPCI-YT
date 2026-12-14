@@ -1,10 +1,10 @@
 ﻿"""
-Configuraci├│n compartida de pytest.
+Configuración compartida de pytest.
 
 1. Define variables de entorno de prueba (si no existen) para que la app arranque
    sin un archivo .env.
 2. Reemplaza la BD real (MySQL) por SQLite en memoria en TODAS las pruebas que
-   llaman a la API. As├¡ el endpoint /auth/login, que ahora guarda el perfil del
+   llaman a la API. Así el endpoint /auth/login, que ahora guarda el perfil del
    profesor, se puede probar en el CI sin un servidor MySQL.
 """
 
@@ -33,8 +33,8 @@ from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 
-# StaticPool + check_same_thread=False: una sola conexi├│n compartida, necesaria
-# porque cada conexi├│n nueva a ":memory:" crear├¡a una BD vac├¡a distinta, y
+# StaticPool + check_same_thread=False: una sola conexión compartida, necesaria
+# porque cada conexión nueva a ":memory:" crearía una BD vacía distinta, y
 # TestClient atiende las peticiones en otro hilo.
 test_engine = create_engine(
     "sqlite:///:memory:",
@@ -57,7 +57,7 @@ app.dependency_overrides[get_db] = override_get_db
 
 @pytest.fixture(autouse=True)
 def clean_database():
-    """Cada prueba empieza con las tablas vac├¡as."""
+    """Cada prueba empieza con las tablas vacías."""
     Base.metadata.create_all(test_engine)
     yield
     Base.metadata.drop_all(test_engine)
@@ -65,6 +65,6 @@ def clean_database():
 
 @pytest.fixture
 def db_session():
-    """Sesi├│n sobre la misma BD que usa la API en las pruebas."""
+    """Sesión sobre la misma BD que usa la API en las pruebas."""
     with TestingSessionLocal() as session:
         yield session
