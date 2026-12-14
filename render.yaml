@@ -13,6 +13,9 @@ services:
         value: HS256
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "480"
+      # RNF01 (D-04): en producción, con HTTPS, la cookie de sesión solo viaja cifrada
+      - key: COOKIE_SECURE
+        value: "true"
       - key: LDAP_SERVER_URI
         sync: false
       - key: LDAP_BIND_DN
