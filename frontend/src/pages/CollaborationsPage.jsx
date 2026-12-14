@@ -280,7 +280,7 @@ function ResearchLinesView({ apiParams }) {
         minRadius={14}
         maxRadius={40}
         neighborNoun="líneas conectadas (profesores en ambas)"
-        caption="Tamaño: obras de la línea. Grosor: profesores que publican en ambas líneas. Clasificación provisional por palabras clave."
+        caption="Tamaño: obras de la línea. Grosor: profesores que publican en ambas líneas. Clasificación provisional por palabras clave; las obras «Por clasificar» no entran."
       />
       <Limitation />
     </>
