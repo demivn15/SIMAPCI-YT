@@ -105,6 +105,9 @@ def test_cp05_docx_y_zip_se_rechazan_porque_no_son_pdf(profesor, nombre, tipo):
     respuesta = _subir(profesor, nombre, b"PK\x03\x04" + b"0" * 64, tipo)
 
     assert respuesta.status_code in (400, 415)
+    # Lo rechaza la validación del tipo, no la lectura posterior del PDF: si DOCX o ZIP volvieran
+    # a la lista de tipos admitidos (D-08), el 400 llegaría con el mensaje de «PDF dañado».
+    assert "application/pdf" in respuesta.json()["detail"]
 
 
 # DEFECTO D-09 corregido en T-HU04-05 (PGPCECMC-91): la extracción lanza UnreadableDocumentError

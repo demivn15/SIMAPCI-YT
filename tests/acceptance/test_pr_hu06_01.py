@@ -220,8 +220,14 @@ def test_cp09_el_periodo_ofrece_los_anios_de_toda_la_produccion_publicada(catalo
         owner_id=catalogo[0].owner_id, school="ECMC", type="publicacion", title="Pendiente antigua",
         authors=["Ana Torres"], year=1990, research_line=LINEAS[0], status="cargado", source="manual",
     ))
+    # D-17 era justo esto: obras publicadas antes de 2011 (la base consolidada llega a 1987) que el
+    # periodo no ofrecía. Una obra verificada de 1987 debe abrir el rango.
+    db_session.add(Product(
+        owner_id=catalogo[0].owner_id, school="ECMC", type="publicacion", title="Trayectoria anterior",
+        authors=["Ana Torres"], year=1987, research_line=LINEAS[0], status="verificado", source="manual",
+    ))
     db_session.commit()
-    publicados = [p.year for p in catalogo if p.status == "verificado"]
+    publicados = [p.year for p in catalogo if p.status == "verificado"] + [1987]
 
     respuesta = TestClient(app).get(f"{CATALOG_URL}/years")
 
