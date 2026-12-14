@@ -16,8 +16,9 @@ Reglas:
 - Los filtros se aplican una sola vez, al leer las obras (`load_works`), y todos los cálculos
   (indicadores, evolución, profesores y redes) parten de ese mismo conjunto.
 
-Se calcula en memoria: con el volumen de la ECMC (cientos de obras) es inmediato. Si el
-catálogo crece, la optimización va en T-HU09-04 (vistas, caché o precálculo).
+Se calcula en memoria sobre el conjunto filtrado y cada resultado se guarda en un caché que se
+invalida en cuanto cambian los datos (T-HU09-04, ver metrics_cache.py). Con la base consolidada
+(1015 obras) el primer cálculo tarda unas decenas de milisegundos y los siguientes, casi nada.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from app.models.product import YACHAY_AFFILIATION_TYPES, Product
 from app.models.product_bibliometrics import QUARTILES, ProductBibliometrics
 from app.models.user import FACULTY_ROLES, User
 from app.services.catalog_service import CATALOG_STATUS
+from app.services.metrics_cache import cached
 
 NO_QUARTILE = "sin_cuartil"
 QUARTILE_FILTERS = (*QUARTILES, NO_QUARTILE)
@@ -173,6 +175,7 @@ def _share(part: int, whole: int) -> float | None:
     return round(part / whole, 4) if whole else None
 
 
+@cached("metrics_service.overview")
 def overview(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     works, _ = load_works(db, filters)
     with_metrics = [w for w in works if w.metrics]
@@ -213,32 +216,36 @@ def overview(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     }
 
 
-def timeline_points(works: Iterable[_Work]) -> list[dict]:
-    """Producción por año, desglosada por cuartil SJR, con las citas conocidas."""
+def _empty_year(year: int) -> dict:
+    return {"year": year, "total": 0, "citations": 0, "products_with_citations": 0, **{q: 0 for q in QUARTILE_FILTERS}}
+
+
+def timeline_points(works: Iterable[_Work], year_from: int | None = None, year_to: int | None = None) -> list[dict]:
+    """Producción por año, desglosada por cuartil SJR, con las citas conocidas.
+
+    CA30: los años sin publicaciones dentro del periodo aparecen con cero, sin huecos. El periodo
+    va del primer al último año con obras, o el que fija el filtro (`year_from`, `year_to`).
+    """
     by_year: dict[int, dict] = {}
     for work in works:
-        year = by_year.setdefault(
-            work.year,
-            {
-                "year": work.year,
-                "total": 0,
-                "citations": 0,
-                "products_with_citations": 0,
-                **{q: 0 for q in QUARTILE_FILTERS},
-            },
-        )
+        year = by_year.setdefault(work.year, _empty_year(work.year))
         year["total"] += 1
         year[work.quartile] += 1
         if work.citations is not None:
             year["citations"] += work.citations
             year["products_with_citations"] += 1
-    return [by_year[year] for year in sorted(by_year)]
+    if not by_year:
+        return []
+    first = year_from if year_from is not None else min(by_year)
+    last = year_to if year_to is not None else max(by_year)
+    return [by_year.get(year) or _empty_year(year) for year in range(first, last + 1)]
 
 
+@cached("metrics_service.timeline")
 def timeline(db: Session, filters: MetricFilters = NO_FILTERS) -> list[dict]:
     """Producción por año (CA28), desglosada por cuartil SJR, con las citas conocidas."""
     works, _ = load_works(db, filters)
-    return timeline_points(works)
+    return timeline_points(works, filters.year_from, filters.year_to)
 
 
 def works_by_professor(works: Iterable[_Work]) -> dict[str, list[_Work]]:
@@ -247,6 +254,33 @@ def works_by_professor(works: Iterable[_Work]) -> dict[str, list[_Work]]:
         for professor_id in work.credited:
             per_professor[professor_id].append(work)
     return per_professor
+
+
+def zero_summary(professor: User) -> dict:
+    """Profesor sin obras (en el conjunto filtrado): sus métricas en cero (CA27)."""
+    return {
+        "id": professor.id,
+        "full_name": professor.full_name,
+        "department": professor.department,
+        "products": 0,
+        "citations": 0,
+        "products_with_citations": 0,
+        "h_index": 0,
+        **{q: 0 for q in QUARTILE_FILTERS},
+        "first_year": None,
+        "last_year": None,
+        "main_research_line": None,
+        "coauthored_in_school": 0,
+    }
+
+
+def professors_without_works(users: dict[str, User], credited: Iterable[str], filters: MetricFilters) -> list[User]:
+    """Profesores de la Escuela (del departamento filtrado, si lo hay) que no tienen obras."""
+    with_works = set(credited)
+    return [
+        user for user_id, user in users.items()
+        if user_id not in with_works and (not filters.department or user.department == filters.department)
+    ]
 
 
 def professor_summary(professor: User, own: list[_Work]) -> dict:
@@ -271,12 +305,13 @@ def professor_summary(professor: User, own: list[_Work]) -> dict:
     }
 
 
+@cached("metrics_service.professors")
 def professors(db: Session, filters: MetricFilters = NO_FILTERS) -> list[dict]:
-    """Métricas por profesor (CA25). Un profesor sin obras no aparece con datos inventados (CA27)."""
+    """Métricas por profesor (CA25). Los profesores sin obras aparecen con todo en cero (CA27)."""
     works, users = load_works(db, filters)
-    items = [
-        professor_summary(users[professor_id], own) for professor_id, own in works_by_professor(works).items()
-    ]
+    per_professor = works_by_professor(works)
+    items = [professor_summary(users[professor_id], own) for professor_id, own in per_professor.items()]
+    items += [zero_summary(user) for user in professors_without_works(users, per_professor, filters)]
     items.sort(key=lambda item: (-item["products"], item["full_name"]))
     return items
 
@@ -286,6 +321,7 @@ def is_external_institution(name: str) -> bool:
     return "yachay" not in _name_key(name)
 
 
+@cached("metrics_service.collaboration")
 def collaboration(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     """Grafo de coautoría entre profesores de la Escuela y colaboración externa."""
     works, users = load_works(db, filters)
@@ -325,6 +361,7 @@ def collaboration(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     }
 
 
+@cached("metrics_service.filter_options")
 def filter_options(db: Session) -> dict:
     """Opciones de los filtros, calculadas sobre todo el catálogo verificado (sin filtrar)."""
     works, users = load_works(db)

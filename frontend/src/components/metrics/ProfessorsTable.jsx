@@ -96,16 +96,27 @@ export default function ProfessorsTable({ professors, sort: controlledSort, onSo
             {rows.map((row) => (
               <tr key={row.id}>
                 <th scope="row">
-                  <Link to={`/docentes/${row.id}`} className="metrics-professor network-person-link">
-                    {displayName(row.full_name)}
-                  </Link>
+                  {row.products > 0 ? (
+                    <Link to={`/docentes/${row.id}`} className="metrics-professor network-person-link">
+                      {displayName(row.full_name)}
+                    </Link>
+                  ) : (
+                    // CA27: sin obras no hay ficha que abrir; aparece con todo en cero.
+                    <span className="metrics-professor">{displayName(row.full_name)}</span>
+                  )}
                   <span className="metrics-professor-line">
-                    <span
-                      className="metrics-swatch is-round"
-                      style={{ background: researchLineColor(row.main_research_line) }}
-                      aria-hidden="true"
-                    />
-                    {shortResearchLine(row.main_research_line)}
+                    {row.main_research_line ? (
+                      <>
+                        <span
+                          className="metrics-swatch is-round"
+                          style={{ background: researchLineColor(row.main_research_line) }}
+                          aria-hidden="true"
+                        />
+                        {shortResearchLine(row.main_research_line)}
+                      </>
+                    ) : (
+                      'Sin obras registradas'
+                    )}
                   </span>
                 </th>
                 {hasNetwork && <td>{row.department ?? '—'}</td>}
@@ -118,7 +129,11 @@ export default function ProfessorsTable({ professors, sort: controlledSort, onSo
                 <td className="is-numeric">{formatNumber(row.Q4)}</td>
                 {hasNetwork && <td className="is-numeric">{formatPrecise(row.betweenness)}</td>}
                 <td className="is-numeric metrics-period">
-                  {row.first_year === row.last_year ? row.first_year : `${row.first_year}–${row.last_year}`}
+                  {row.first_year == null
+                    ? '—'
+                    : row.first_year === row.last_year
+                      ? row.first_year
+                      : `${row.first_year}–${row.last_year}`}
                 </td>
               </tr>
             ))}

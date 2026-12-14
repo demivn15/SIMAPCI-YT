@@ -314,9 +314,12 @@ The QA suite turns each Jira test case into an automated test and runs the team'
 | PGPCECMC-122 | PR-HU12-02 · Council approves and rejects manual publications | `tests/acceptance/test_pr_hu12_02.py` |
 | PGPCECMC-123 | PR-HU12-03 · Review without permission and manual entry of an imported DOI | `tests/acceptance/test_pr_hu12_03.py` |
 | PGPCECMC-115 | PR-HU09-01 · Dashboard metrics match the manual calculation (works, citations and h-index, per professor and for the School) | `tests/acceptance/test_pr_hu09_01.py` |
+| PGPCECMC-116 | PR-HU09-02 · Dashboard response time with the consolidated base (1015 works, 50 professors) under 10 simultaneous visitors, and the 7 professors without works listed with everything at zero (CA27) | `tests/performance/test_pr_hu09_02_dashboard.py` + `frontend/src/pages/ProfessorsDirectoryPage.ca27.test.jsx` + `frontend/src/pages/ComparePage.ca27.test.jsx` |
+| PGPCECMC-74 | T-HU09-04 · Metrics cache: reused while data does not change and invalidated as soon as a product, indicator or user changes | `tests/backend/test_metrics_cache.py` |
 | PGPCECMC-31 | T-HU02-07 · Authentication, authorization and response time | `tests/performance/test_t_hu02_07_tiempos.py` |
 | PGPCECMC-50 | T-HU05-04 · Pagination and read-query optimization of the consolidated catalogue (composite index and response times under load) | `tests/performance/test_t_hu05_04_tiempos.py` |
 | PGPCECMC-118 | PR-HU10-02 · The period total rises by exactly one when a new publication is registered and verified | `tests/acceptance/test_pr_hu10_02.py` |
+| PGPCECMC-117 | PR-HU10-01 · The timeline shows years without publications with a total of zero, also inside a filtered period (CA30) | `tests/acceptance/test_pr_hu10_01.py` |
 | PGPCECMC-80 | T-HU10-04 · The school total stays consistent with its timeline and quartile breakdown when new products are registered, verified or rejected (and under period filters) | `tests/acceptance/test_t_hu10_04_consistencia_total.py` |
 | PGPCECMC-78 | T-HU10-02 · The production timeline chart adapts to mobile and desktop (`useMediaQuery` drives the variant; the head stacks, the height drops and the axis labels thin on a narrow screen) | `frontend/src/components/metrics/TimelineChart.test.jsx` |
 | PGPCECMC-89 | T-HU11-07 · The `/catalog/export` route integrates the filtered view with the result codes (204 on an empty result, 422 on an invalid format); public like the catalogue | `tests/acceptance/test_t_hu11_06_07_descarga.py` + `frontend/src/components/catalog/CatalogDownload.test.jsx` |
