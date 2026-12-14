@@ -11,6 +11,7 @@ from fastapi import HTTPException, status
 from ldap3 import Server, Connection, ALL, SUBTREE
 from ldap3.core.exceptions import LDAPException, LDAPSocketOpenError
 from ldap3.utils.conv import escape_filter_chars
+from ldap3.utils.dn import parse_dn
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,19 @@ DIRECTORY_UNAVAILABLE = "Institutional directory service is temporarily unreacha
 
 def _directory_unavailable() -> HTTPException:
     return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=DIRECTORY_UNAVAILABLE)
+
+
+def _is_group(group_dn: str, group_cn: str) -> bool:
+    """D-25: si el DN de memberOf es exactamente ese grupo (su primer componente es cn=<grupo>).
+
+    No basta con que el nombre aparezca dentro del DN: con «docentes», un grupo «exdocentes»,
+    «docentes-inactivos» o uno que cuelga de «ou=docentes» no puede dar acceso.
+    """
+    try:
+        attribute, value, _separator = parse_dn(group_dn)[0]
+    except Exception:  # noqa: BLE001 - un DN mal formado no da acceso
+        return False
+    return attribute.lower() == "cn" and value.lower() == group_cn.lower()
 
 
 class LDAPService:
@@ -137,9 +151,8 @@ class LDAPService:
         
         # Method A: Check 'memberOf' attribute if supported by the directory schema
         if hasattr(user_entry, 'memberOf') and user_entry.memberOf:
-            group_identifier = group_cn.lower()
             for group in user_entry.memberOf:
-                if group_identifier in str(group).lower():
+                if _is_group(str(group), group_cn):
                     return True
 
         # Method B: Fallback / explicit group search query if memberOf is missing
