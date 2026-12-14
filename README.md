@@ -331,6 +331,8 @@ The QA suite turns each Jira test case into an automated test and runs the team'
 | PGPCECMC-87 | T-HU11-05 · The PDF download is a valid document (title, date and applied filters) and shares the empty (`204`) and too-large (`413`) behaviour | `tests/acceptance/test_t_hu11_04_05_formatos.py` |
 | PGPCECMC-119 | PR-HU11-01 · The same filtered view downloads in CSV, Excel and PDF; each file opens and matches the on-screen list, and the file date is Ecuador's | `tests/acceptance/test_pr_hu11_01.py` |
 | PGPCECMC-120 | PR-HU11-02 · No results (204), a failed or empty generation (500 without traces) and too many rows (413) never hand over an empty or partial file | `tests/acceptance/test_pr_hu11_02.py` |
+| PGPCECMC-119 / 120 | D-26 to D-28 · The PDF keeps Greek, Cyrillic and typographic signs; CSV and Excel carry the official project format; the browser can read the server's file name | `tests/acceptance/test_descarga_d26_d28.py` |
+| PGPCECMC-99 | D-25 · Only the exact professor and dean groups grant access (a group that merely contains the name does not) | `tests/backend/test_ldap_grupo_exacto.py` |
 | PGPCECMC-23 / 24 | T-HU01-06 / 07 · Registration confirmation and result messages | `frontend/src/pages/LoginPage.test.jsx` |
 
 Tests marked `xfail(strict=True)` (pytest) or `it.fails` (Vitest) document a known defect and name the Jira task it belongs to. They do not break CI; when the fix lands, the test reports an unexpected pass and the marker must be removed (`it.fails` becomes `it`). Response times use a provisional threshold of p95 ≤ 500 ms (`RNF02_P95_MS`) until RNF02 defines one.
@@ -359,6 +361,8 @@ Closed, in the order they were fixed: **D-05** (review routes answered `403` to 
 Client decision (13 Dec 2026): the PDF upload limit stays at **25 MB**, as in the code and PR-HU04-02 CP-04. The **10 MB** in T-HU04-03 is superseded (PGPCECMC-42).
 
 **D-22** and **D-23**, found by PR-HU11-01 and PR-HU11-02 and fixed with them: **D-22** — the download file name (and the PDF's generation date) used the UTC date, so a download after 19:00 in Ecuador carried the next day's date, against the HU11 contract (America/Guayaquil); **D-23** — if file generation returned an empty file it was still handed over as a valid download (200 with a file name); now a failed or empty generation answers 500 without internal details. Their test cases are PR-HU11-01 CP-06 and PR-HU11-02 CP-03.
+
+**D-25** to **D-28**, found in the review of 13 Dec 2026 and fixed together: **D-25** (security) — the professor and dean groups were checked by looking for the group name as text inside the `memberOf` DN, so `cn=exdocentes`, `cn=docentes-inactivos` or a group under `ou=docentes` also gave access; now the group's own `cn` must match; **D-26** — the PDF download used fpdf2's core fonts (latin-1 only) and printed «?» for Greek, Cyrillic and signs such as ™ or ′ (11 of the 1015 works of the consolidated base); it now embeds DejaVu Sans (`app/assets/fonts`, free licence); **D-27** — the download did not carry the official project format the client asked for (funding, dates, research group, CINE field, network, intercultural approach and members); they are now the last columns of CSV and Excel; **D-28** — CORS did not expose `Content-Disposition`, so the browser could not read the file name sent by the server (with Ecuador's date, D-22) and used its own.
 
 ---
 

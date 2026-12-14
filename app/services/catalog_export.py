@@ -14,6 +14,7 @@ formato pedido; `render_export` elige el generador según `format`.
 import csv
 import io
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fpdf import FPDF
@@ -67,12 +68,31 @@ _COLUMN_LABELS: dict[str, str] = {
     "principal_investigator": "Investigador principal",
     "end_year": "Año de fin",
     "citations": "Citas",
+    # D-27: formato oficial de proyecto
+    "funding_type": "Tipo de financiamiento",
+    "funding_entity": "Entidad financiadora",
+    "start_date": "Fecha de inicio",
+    "end_date": "Fecha de fin",
+    "research_group": "Grupo de investigación",
+    "cine_field": "Campo CINE",
+    "in_network": "En red",
+    "network_description": "Descripción de la red",
+    "intercultural_approach": "Enfoque intercultural",
+    "intercultural_description": "Descripción del enfoque intercultural",
+    "members": "Integrantes",
 }
 
 CSV_HEADER: tuple[str, ...] = tuple(_COLUMN_LABELS[column] for column in EXPORT_COLUMNS)
 
 # Etiquetas legibles para el valor del tipo; el resto de columnas se vuelca tal cual llega.
 _TYPE_LABELS = {"publicacion": "Publicación", "proyecto": "Proyecto"}
+# D-27: el tipo de financiamiento con el texto del formulario, y los sí/no del formato de proyecto.
+_FUNDING_LABELS = {
+    "interno": "Interno (Yachay Tech)",
+    "externo": "Externo",
+    "cooperacion": "Cooperación interinstitucional",
+    "sin_financiamiento": "Sin financiamiento",
+}
 
 
 def render_export(
@@ -99,7 +119,13 @@ def _row_cells(row: ExportRow) -> list[str | int]:
     cells: list[str | int] = []
     for column in EXPORT_COLUMNS:
         value = row[column]
-        cells.append(_TYPE_LABELS.get(value, value) if column == "type" else value)
+        if column == "type":
+            value = _TYPE_LABELS.get(value, value)
+        elif column == "funding_type":
+            value = _FUNDING_LABELS.get(value, value)
+        elif isinstance(value, bool):
+            value = "Sí" if value else "No"
+        cells.append(value)
     return cells
 
 
@@ -149,17 +175,20 @@ _PDF_COLUMNS: tuple[tuple[str, str, float], ...] = (
     ("citations", "Citas", 15),
 )
 
-# Caracteres tipográficos que no están en latin-1 (la codificación de las fuentes core de fpdf2):
-# se sustituyen por un equivalente para no perder la celda ni romper la generación.
-_TYPO_TRANSLATION = str.maketrans(
-    {"–": "-", "—": "-", "“": '"', "”": '"', "‘": "'", "’": "'", "«": '"', "»": '"', "…": "...", "•": "-"}
-)
+# D-26: el PDF usa DejaVu Sans (app/assets/fonts, licencia libre en LICENSE-DejaVu.txt), que tiene
+# griego, cirílico y los signos matemáticos y tipográficos. Con las fuentes core de fpdf2 (solo
+# latin-1), esos caracteres salían como «?»: 11 de las 1015 obras de la base consolidada.
+FONTS_DIR = Path(__file__).resolve().parents[1] / "assets" / "fonts"
+PDF_FONT = "DejaVu"
+
+# Caracteres de formato invisibles (espacio de ancho cero, marcas de dirección) que llegan pegados
+# desde otras fuentes: no se ven en pantalla y en el PDF ocuparían un hueco.
+_INVISIBLE = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2060\ufeff"))
 
 
-def _latin1(text: object) -> str:
-    """Texto seguro para las fuentes core del PDF: normaliza unos signos tipográficos y sustituye
-    cualquier carácter fuera de latin-1 en vez de fallar."""
-    return str(text).translate(_TYPO_TRANSLATION).encode("latin-1", "replace").decode("latin-1")
+def _pdf_text(text: object) -> str:
+    """Texto de una celda del PDF, tal cual llega, sin los caracteres de formato invisibles."""
+    return str(text).translate(_INVISIBLE)
 
 
 def _filters_label(filters: CatalogCriteria) -> str:
@@ -180,11 +209,11 @@ def _filters_label(filters: CatalogCriteria) -> str:
 
 def _pdf_cell(row: ExportRow, key: str) -> str:
     if key == "type":
-        return _latin1(_TYPE_LABELS.get(row["type"], row["type"]))
+        return _pdf_text(_TYPE_LABELS.get(row["type"], row["type"]))
     if key == "_source":
         # Para una publicación, la revista o congreso; para un proyecto, su código.
-        return _latin1(row["venue"] or row["project_code"])
-    return _latin1(row[key])
+        return _pdf_text(row["venue"] or row["project_code"])
+    return _pdf_text(row[key])
 
 
 def catalog_pdf(rows: list[ExportRow], filters: CatalogCriteria) -> bytes:
@@ -192,18 +221,20 @@ def catalog_pdf(rows: list[ExportRow], filters: CatalogCriteria) -> bytes:
     columnas clave (T-HU11-05). Incluye los filtros para que el documento se explique solo."""
     pdf = FPDF(orientation="L", format="A4")
     pdf.set_auto_page_break(auto=True, margin=12)
+    pdf.add_font(PDF_FONT, "", str(FONTS_DIR / "DejaVuSans.ttf"))
+    pdf.add_font(PDF_FONT, "B", str(FONTS_DIR / "DejaVuSans-Bold.ttf"))
     pdf.add_page()
 
-    pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 8, _latin1("Producción científica verificada — ECMC"), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Helvetica", "", 9)
-    pdf.cell(0, 5, _latin1(f"Generado el {export_date():%d/%m/%Y} · {len(rows)} obra(s)"), new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 5, _latin1(f"Filtros: {_filters_label(filters)}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font(PDF_FONT, "B", 14)
+    pdf.cell(0, 8, "Producción científica verificada — ECMC", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font(PDF_FONT, "", 9)
+    pdf.cell(0, 5, f"Generado el {export_date():%d/%m/%Y} · {len(rows)} obra(s)", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, _pdf_text(f"Filtros: {_filters_label(filters)}"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
 
-    pdf.set_font("Helvetica", "", 8)
+    pdf.set_font(PDF_FONT, "", 8)
     with pdf.table(col_widths=tuple(width for _, _, width in _PDF_COLUMNS), line_height=5) as table:
-        table.row([_latin1(header) for _, header, _ in _PDF_COLUMNS])  # primera fila = cabecera
+        table.row([header for _, header, _ in _PDF_COLUMNS])  # primera fila = cabecera
         for row in rows:
             table.row([_pdf_cell(row, key) for key, _, _ in _PDF_COLUMNS])
 

@@ -109,6 +109,17 @@ funciona igual, pero el nombre lo decide el cliente.
 | `principal_investigator` | Investigador principal | |
 | `end_year` | Año de fin | Entero |
 | `citations` | Citas | Entero, o **vacío si se desconoce. Nunca 0** (D-HU09-01). |
+| `funding_type` | Tipo de financiamiento | Texto del formulario (por ejemplo, «Cooperación interinstitucional»). D-27 |
+| `funding_entity` | Entidad financiadora | |
+| `start_date` | Fecha de inicio | `AAAA-MM-DD` |
+| `end_date` | Fecha de fin | `AAAA-MM-DD` |
+| `research_group` | Grupo de investigación | |
+| `cine_field` | Campo CINE | |
+| `in_network` | En red | «Sí» o «No» |
+| `network_description` | Descripción de la red | |
+| `intercultural_approach` | Enfoque intercultural | «Sí» o «No» |
+| `intercultural_description` | Descripción del enfoque intercultural | |
+| `members` | Integrantes | «Nombre (rol, institución)», unidos con «; » como los autores |
 
 - Un dato que falta llega como `""`. Los enteros (`year`, `end_year` y `citations` cuando se
   conoce) llegan como `int`: en Excel deben quedar como números.
