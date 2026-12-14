@@ -289,16 +289,27 @@ The QA suite turns each Jira test case into an automated test and runs the team'
 | PGPCECMC-103 | PR-HU03-01 · Product registration with a valid DOI and prefilled data | `tests/acceptance/test_pr_hu03_01.py` + `frontend/src/pages/RegisterProductPage.test.jsx` |
 | PGPCECMC-104 | PR-HU03-02 · External service outage during autocomplete | `tests/acceptance/test_pr_hu03_02.py` + `frontend/src/pages/RegisterProductPage.test.jsx` |
 | PGPCECMC-106 | PR-HU04-02 · Non-PDF, damaged and oversized files are rejected without losing the form | `tests/acceptance/test_pr_hu04_02.py` + `frontend/src/pages/RegisterProductPage.hu04.test.jsx` |
+| PGPCECMC-105 | PR-HU04-01 · Project PDF upload prefills title, participants, code, line, year and abstract for review, without saving | `tests/acceptance/test_pr_hu04_01.py` + `frontend/src/pages/RegisterProductPage.pr-hu04-01.test.jsx` |
+| PGPCECMC-46 | T-HU04-07 · Representative and invalid PDFs: other layouts, scanned files, empty or truncated files, integrity hash and who may upload | `tests/acceptance/test_t_hu04_07_pdfs.py` |
+| PGPCECMC-107 | PR-HU05-01 · List and detail without a session and without private data | `tests/acceptance/test_pr_hu05_01.py` + `frontend/src/pages/PublicCatalogPage.pr-hu05-01.test.jsx` |
+| PGPCECMC-108 | PR-HU05-02 · Paginated list under normal and double load (RNF02, RNF05) | `tests/performance/test_pr_hu05_02_carga.py` |
+| PGPCECMC-52 | T-HU05-06 · Functional, public-access and performance tests of the catalogue | `tests/acceptance/test_t_hu05_06_catalogo.py` |
+| PGPCECMC-109 | PR-HU06-01 · Combined filters and the no-match case | `tests/acceptance/test_pr_hu06_01.py` + `frontend/src/pages/PublicCatalogPage.pr-hu06-01.test.jsx` |
+| PGPCECMC-110 | PR-HU06-02 · Filters under concurrent visitors (RNF02) | `tests/performance/test_pr_hu06_02_filtros_concurrencia.py` |
+| PGPCECMC-58 | T-HU06-06 · Text search, special characters, line and professor filters, and filters removed one by one | `tests/acceptance/test_t_hu06_06_filtros.py` |
 | PGPCECMC-45 | T-HU04-06 · Extraction prefills the form by product type, stays editable and saves only on confirmation | `frontend/src/pages/RegisterProductPage.hu04-integracion.test.jsx` |
 | PGPCECMC-91 | T-HU04-05 · Unrecognized format rejected with a clear message, and partial extraction reported instead of failing | `tests/backend/test_pdf_extraction.py` + `frontend/src/pages/RegisterProductPage.hu04-extraccion.test.jsx` |
 | PGPCECMC-111 | PR-HU07-01 · Duplicate DOI rejected in its different formats | `tests/acceptance/test_pr_hu07_01.py` |
 | PGPCECMC-112 | PR-HU07-02 · Product without DOI or project code | `tests/acceptance/test_pr_hu07_02.py` + `frontend/src/pages/RegisterProductPage.hu07.test.jsx` |
+| PGPCECMC-64 | T-HU07-06 · DOI and project-code format variants checked by the same rule before and on save, and response time | `tests/acceptance/test_t_hu07_06_verificacion_previa.py` + `tests/performance/test_t_hu07_06_tiempos.py` + `frontend/src/pages/RegisterProductPage.t-hu07-06.test.jsx` |
 | PGPCECMC-63 | T-HU07-05 · Existence check integrated into the registration flow (match blocks the save, no identifier warns) | `frontend/src/pages/RegisterProductPage.hu07-verificacion.test.jsx` |
 | PGPCECMC-69 | T-HU08-06 · Notification query with unread count, owner isolation and duplicate control | `tests/backend/test_notifications_api.py` |
 | PGPCECMC-97 | T-HU12-04 · Approval wired to the consolidated catalogue, its public queries and the HU08 notifications | `tests/backend/test_catalog_api.py` |
 | PGPCECMC-98 | T-HU12-05 · Persistence, both entry paths, uniqueness and permissions of the consolidation | `tests/acceptance/test_t_hu12_05_consolidacion.py` |
 | PGPCECMC-93 | T-HU08-05 · Verification and rejection events notify the author, with templates, uniqueness and the ORCID import event | `tests/backend/test_notification_events.py` |
 | PGPCECMC-113 | PR-HU08-01 · One notification per status change, with the reason on rejection | `tests/acceptance/test_pr_hu08_01.py` |
+| PGPCECMC-114 | PR-HU08-02 · Each professor sees only their notifications, without duplicates, and the unread count matches | `tests/acceptance/test_pr_hu08_02.py` |
+| PGPCECMC-70 | T-HU08-07 · Notification flow under volume, repeated and concurrent events, failed operations and the migrated database | `tests/acceptance/test_t_hu08_07_confiabilidad.py` |
 | PGPCECMC-121 | PR-HU12-01 · ORCID import persists, keeps its source and does not duplicate | `tests/acceptance/test_pr_hu12_01.py` |
 | PGPCECMC-122 | PR-HU12-02 · Council approves and rejects manual publications | `tests/acceptance/test_pr_hu12_02.py` |
 | PGPCECMC-123 | PR-HU12-03 · Review without permission and manual entry of an imported DOI | `tests/acceptance/test_pr_hu12_03.py` |
@@ -312,6 +323,8 @@ The QA suite turns each Jira test case into an automated test and runs the team'
 | PGPCECMC-88 | T-HU11-06 · The export caps a large volume (413 `CatalogExportTooLarge` instead of truncating in silence) and downloads the whole filtered view, not just the visible page (CA16) | `tests/acceptance/test_t_hu11_06_07_descarga.py` + `tests/backend/test_catalog_export_query.py` |
 | PGPCECMC-86 | T-HU11-04 · The Excel download is a valid `.xlsx` with the readable header, one row per verified work and integers kept as numbers; respects the HU06 filters | `tests/acceptance/test_t_hu11_04_05_formatos.py` |
 | PGPCECMC-87 | T-HU11-05 · The PDF download is a valid document (title, date and applied filters) and shares the empty (`204`) and too-large (`413`) behaviour | `tests/acceptance/test_t_hu11_04_05_formatos.py` |
+| PGPCECMC-119 | PR-HU11-01 · The same filtered view downloads in CSV, Excel and PDF; each file opens and matches the on-screen list, and the file date is Ecuador's | `tests/acceptance/test_pr_hu11_01.py` |
+| PGPCECMC-120 | PR-HU11-02 · No results (204), a failed or empty generation (500 without traces) and too many rows (413) never hand over an empty or partial file | `tests/acceptance/test_pr_hu11_02.py` |
 | PGPCECMC-23 / 24 | T-HU01-06 / 07 · Registration confirmation and result messages | `frontend/src/pages/LoginPage.test.jsx` |
 
 Tests marked `xfail(strict=True)` (pytest) or `it.fails` (Vitest) document a known defect and name the Jira task it belongs to. They do not break CI; when the fix lands, the test reports an unexpected pass and the marker must be removed (`it.fails` becomes `it`). Response times use a provisional threshold of p95 ≤ 500 ms (`RNF02_P95_MS`) until RNF02 defines one.
@@ -325,7 +338,7 @@ cd frontend && npm run lint     # frontend lint (ESLint)
 cd frontend && npm run build    # frontend production build
 ```
 
-Current results on `main`: frontend `227 passed`. CI runs only the backend (`ruff` + `pytest`), so run the frontend commands locally before opening a pull request.
+CI runs the backend (`ruff` + `pytest`) and the frontend (ESLint, Vitest and the build) on every pull request.
 
 ### Known defects documented by tests
 
@@ -337,7 +350,9 @@ Closed, in the order they were fixed: **D-05** (review routes answered `403` to 
 
 **D-10** and **D-11**, both found and fixed while validating HU12 in T-HU12-05 (PGPCECMC-98): **D-10** — a DOI or put-code repeated inside a *single* ORCID request lost the whole import, including the valid works, because the works of one batch are not stored yet and so could not be seen by the duplicate check; the unique constraint then fired on commit and the rollback took the batch with it. **D-11** — a council member whose account had been deactivated kept approving, rejecting and reading the review queue with the token already issued to them (it lasts up to an hour), because reviewing never checked `is_active`, unlike saving and importing. Their test cases are T-HU12-05 CP-07, CP-08 and CP-12.
 
-One open discrepancy against Jira: T-HU04-03 asks for a **10 MB** limit and both the code and PR-HU04-02 CP-04 use **25 MB** (PGPCECMC-42).
+Client decision (13 Dec 2026): the PDF upload limit stays at **25 MB**, as in the code and PR-HU04-02 CP-04. The **10 MB** in T-HU04-03 is superseded (PGPCECMC-42).
+
+**D-22** and **D-23**, found by PR-HU11-01 and PR-HU11-02 and fixed with them: **D-22** — the download file name (and the PDF's generation date) used the UTC date, so a download after 19:00 in Ecuador carried the next day's date, against the HU11 contract (America/Guayaquil); **D-23** — if file generation returned an empty file it was still handed over as a valid download (200 with a file name); now a failed or empty generation answers 500 without internal details. Their test cases are PR-HU11-01 CP-06 and PR-HU11-02 CP-03.
 
 ---
 
