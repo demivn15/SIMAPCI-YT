@@ -20,6 +20,9 @@ export default function LoginPage() {
   const [showHelp, setShowHelp] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // D-21: el aviso de cuenta creada viaja también en el redireccionamiento de abajo, porque al
+  // refrescar el perfil este puede llegar al panel antes que navigate() y sin el estado
+  const [accountCreated, setAccountCreated] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
@@ -41,6 +44,7 @@ export default function LoginPage() {
     try {
       // Send credentials to FastAPI backend
       const { data } = await api.post('/auth/login', { username, password });
+      setAccountCreated(data?.account_created === true);
 
       // Vuelve a consultar /auth/me para que AuthContext tenga al usuario antes de
       // navegar; sin esto, ProtectedRoute aún ve "sin sesión" y regresa al login
@@ -59,7 +63,7 @@ export default function LoginPage() {
 
   // Si ya hay una sesión activa, no tiene sentido mostrar el formulario
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/dashboard" replace state={{ accountCreated }} />;
   }
 
   const dialog = (
