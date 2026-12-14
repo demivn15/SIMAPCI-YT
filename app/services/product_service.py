@@ -242,6 +242,16 @@ class ProductService:
             select(Product).where(Product.status == "cargado").order_by(Product.created_at.asc())
         ).all()
 
+    @staticmethod
+    def get_own_products(db: Session, owner_id: str) -> list[Product]:
+        """Productos del profesor con sesión, en cualquier estado y del más reciente al más
+        antiguo: así ve qué está pendiente, qué se verificó y por qué se rechazó algo (CA23)."""
+        return db.scalars(
+            select(Product)
+            .where(Product.owner_id == owner_id)
+            .order_by(Product.created_at.desc(), Product.title.asc())
+        ).all()
+
     @classmethod
     def review_product(cls, db: Session, product_id: str, reviewer: User, decision: str, reason: str | None = None) -> Product:
         """

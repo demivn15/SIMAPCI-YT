@@ -11,6 +11,9 @@ import PublicProductPage from './pages/PublicProductPage';
 import DashboardPage from './pages/DashboardPage';
 import RegisterProductPage from './pages/RegisterProductPage';
 import NotificationsPage from './pages/NotificationsPage';
+import ReviewQueuePage from './pages/ReviewQueuePage';
+import MySubmissionsPage from './pages/MySubmissionsPage';
+import OrcidImportPage from './pages/OrcidImportPage';
 
 // Carga diferida: las librerías de gráficos (recharts, d3-force) solo se descargan al abrir
 // una pestaña de análisis.
@@ -67,11 +70,22 @@ export default function App() {
                 <Route path="/comparar" element={<Deferred><ComparePage /></Deferred>} />
               </Route>
 
-              {/* Pestañas del profesor (el decano también es profesor) */}
-              <Route element={<ProtectedRoute allowedRoles={['professor', 'dean']} />}>
+              {/* HU12: el Revisor del consejo aprueba o rechaza las obras registradas a mano */}
+              <Route element={<ProtectedRoute allowedRoles={['reviewer']} />}>
+                <Route path="/revision" element={<ReviewQueuePage />} />
+              </Route>
+
+              {/* Pestañas del profesor (el decano también es profesor). El Revisor llega a
+                  /dashboard después de iniciar sesión: se le lleva a su pantalla de revisión. */}
+              <Route
+                element={<ProtectedRoute allowedRoles={['professor', 'dean']} redirectFor={{ reviewer: '/revision' }} />}
+              >
                 <Route path="/dashboard" element={<DashboardPage />} />
                 {/* HU08: la pantalla que muestra las notificaciones del profesor */}
                 <Route path="/notificaciones" element={<NotificationsPage />} />
+                {/* HU12: estado de las obras enviadas e importación desde ORCID */}
+                <Route path="/mis-envios" element={<MySubmissionsPage />} />
+                <Route path="/importar-orcid" element={<OrcidImportPage />} />
                 {/* El registro se abre como ventana sobre el inicio, como en el prototipo */}
                 <Route
                   path="/products/new"

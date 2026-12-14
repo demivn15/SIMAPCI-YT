@@ -73,6 +73,10 @@ get_current_dean = require_roles("dean")
 # meant the verification and rejection notifications of HU08 never fired (T-HU08-05, PGPCECMC-93).
 get_current_reviewer = require_roles("reviewer")
 
+# D-24: the session itself (/auth/me and /auth/refresh) belongs to every role of the system. With
+# the professor guard there, a council member got 403 and the frontend treated them as a visitor.
+get_current_member = require_roles("professor", "dean", "reviewer")
+
 def get_db() -> Generator[Session, None, None]:
     """
     Dependency that creates a new SQLAlchemy database session for each request

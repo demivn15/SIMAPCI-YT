@@ -1,0 +1,252 @@
+/*
+ * HU12: revisión del consejo, «Mis envíos» e importación desde ORCID. Reutiliza los tokens del
+ * portal (portal.css) y los estados vacíos y filtros de notifications.css.
+ */
+
+.review-intro {
+  max-width: 760px;
+  margin: -8px 0 20px;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.notice + .review-list,
+.notice + .orcid-search,
+.notice-success + .review-list {
+  margin-top: 16px;
+}
+
+.review-list,
+.submission-list,
+.orcid-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.review-item,
+.submission-item {
+  padding: 20px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.review-title,
+.submission-title {
+  margin: 4px 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.review-authors {
+  margin: 0 0 10px;
+  color: var(--ink);
+}
+
+.review-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 20px;
+  margin: 0 0 10px;
+}
+
+.review-facts dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.review-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.review-facts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+}
+
+.review-abstract {
+  max-width: 760px;
+  margin: 0 0 12px;
+  color: #3d3935;
+  font-size: 15px;
+}
+
+.review-actions,
+.submissions-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.submissions-actions {
+  margin-bottom: 20px;
+}
+
+.review-confirm {
+  max-width: 620px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.review-confirm p {
+  margin: 0 0 12px;
+}
+
+.review-confirm textarea {
+  margin-bottom: 12px;
+  resize: vertical;
+}
+
+.submission-filters {
+  flex-wrap: wrap;
+}
+
+.submission-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+
+.submission-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.submission-reason {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid #b91c1c;
+  background: #fef2f2;
+  font-size: 15px;
+}
+
+.submission-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.status-badge {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.status-badge.is-cargado {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.status-badge.is-verificado {
+  background: #edf7ee;
+  color: #2f6a3f;
+}
+
+.status-badge.is-rechazado {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.orcid-search {
+  max-width: 620px;
+  margin-bottom: 20px;
+}
+
+.orcid-search-row {
+  display: flex;
+  gap: 10px;
+}
+
+.orcid-search-row .field-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.orcid-search-row .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.orcid-all-lines {
+  max-width: 620px;
+  margin-bottom: 14px;
+}
+
+.orcid-list {
+  margin-bottom: 16px;
+}
+
+.orcid-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.orcid-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.orcid-item.is-disabled .orcid-item-title {
+  color: var(--muted);
+}
+
+.orcid-item-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.orcid-item-title {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.orcid-item-line {
+  max-width: 520px;
+  margin-top: 8px;
+}
+
+/* Accesos rápidos del profesor con cuatro opciones: cuadrícula de 2 x 2 */
+@media (min-width: 701px) {
+  .quick-actions a:nth-child(2n + 1) {
+    border-left: 0;
+  }
+
+  .quick-actions a:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 560px) {
+  .orcid-search-row {
+    flex-direction: column;
+  }
+}

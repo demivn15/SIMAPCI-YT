@@ -1,9 +1,9 @@
 /**
  * Inicio del profesor: «Accesos rápidos», como en el prototipo. Solo aparecen las acciones
- * que ya funcionan (registrar publicación y proyecto).
+ * que ya funcionan (registrar publicación y proyecto, importar desde ORCID y ver sus envíos).
  */
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, FolderPlus } from 'lucide-react';
+import { BookOpen, DownloadCloud, FileStack, FolderPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ACCOUNT_CREATED_MESSAGE } from '../utils/loginMessages';
 
@@ -34,6 +34,16 @@ export default function DashboardPage() {
             <FolderPlus aria-hidden="true" />
             <strong>Registrar proyecto</strong>
             <span>Agregue su proyecto de investigación</span>
+          </Link>
+          <Link to="/importar-orcid">
+            <DownloadCloud aria-hidden="true" />
+            <strong>Importar desde ORCID</strong>
+            <span>Traiga las obras públicas de su perfil ORCID</span>
+          </Link>
+          <Link to="/mis-envios">
+            <FileStack aria-hidden="true" />
+            <strong>Mis envíos</strong>
+            <span>Vea qué está pendiente, verificado o rechazado y por qué</span>
           </Link>
         </div>
       </section>

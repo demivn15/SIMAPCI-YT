@@ -212,8 +212,8 @@ A secure, scalable, role-based authentication and authorization web application 
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | Public | Health check |
 | `POST` | `/api/v1/auth/login` | Public | Authenticates credentials with LDAP, checks RBAC, creates the account on first access and sets the `HttpOnly` JWT cookie. Returns `account_created` |
-| `GET` | `/api/v1/auth/me` | Professor session | Validates session cookie and returns user profile details |
-| `POST` | `/api/v1/auth/refresh` | Professor session | Issues a new token before the current one expires (the SPA calls it every 30 min) |
+| `GET` | `/api/v1/auth/me` | Professor, dean or `reviewer` session | Validates session cookie and returns user profile details (D-24: the council reviewer got `403` here and the frontend treated them as a visitor) |
+| `POST` | `/api/v1/auth/refresh` | Professor, dean or `reviewer` session | Issues a new token before the current one expires (the SPA calls it every 30 min) |
 | `POST` | `/api/v1/auth/logout` | Public | Revokes the current token and clears the `access_token` cookie |
 | `POST` | `/api/v1/auth/register` | Public | Validates the registration form (institutional email domain, required fields); keeps only a password hash in memory |
 | `GET` | `/api/v1/professor/dashboard` | Professor session | Example private route |
@@ -226,6 +226,7 @@ A secure, scalable, role-based authentication and authorization web application 
 | `GET` | `/api/v1/products/catalog/export` | **Public** | Download of the verified production (HU11), `?format=csv\|xlsx\|pdf` + the same HU06 filters as `/catalog`. The whole filtered view (no pagination); `204` if nothing matches, `413` over 10 000 rows |
 | `GET` | `/api/v1/products/catalog/{id}` | **Public** | Detail of one catalogue product. `404` if it does not exist or is not verified yet |
 | `POST` | `/api/v1/products/orcid-import` | Professor session | Saves ORCID works (source `orcid`) and skips the ones already stored |
+| `GET` | `/api/v1/products/mine` | Professor session | The professor's own products in every status, newest first, with the rejection reason («Mis envíos») |
 | `GET` | `/api/v1/products/review-queue` | `reviewer` session | Products waiting for the council |
 | `PATCH` | `/api/v1/products/{id}/review` | `reviewer` session (active account) | Approves («verificado») or rejects («rechazado», reason required) a pending product. The approval puts it in the consolidated catalogue and both decisions notify the owner. `404` if the product does not exist, `400` if it was already reviewed, `403` if the council account was deactivated |
 | `GET` | `/api/v1/notifications` | Professor session | The professor's own notifications with the unread count. `only_unread`, `limit` (1-100) and `offset` |
@@ -313,6 +314,7 @@ The QA suite turns each Jira test case into an automated test and runs the team'
 | PGPCECMC-70 | T-HU08-07 · Notification flow under volume, repeated and concurrent events, failed operations and the migrated database | `tests/acceptance/test_t_hu08_07_confiabilidad.py` |
 | PGPCECMC-121 | PR-HU12-01 · ORCID import persists, keeps its source and does not duplicate | `tests/acceptance/test_pr_hu12_01.py` |
 | PGPCECMC-122 | PR-HU12-02 · Council approves and rejects manual publications | `tests/acceptance/test_pr_hu12_02.py` |
+| PGPCECMC-121 / 122 | HU12 screens · Council review (approve, or reject with a reason, both confirmed), «Mis envíos» with status and rejection reason, ORCID import with a research line per work, and the reviewer's session (D-24) | `frontend/src/pages/ReviewQueuePage.test.jsx` + `frontend/src/pages/MySubmissionsPage.test.jsx` + `frontend/src/pages/OrcidImportPage.test.jsx` + `frontend/src/components/ProtectedRoute.revisor.test.jsx` + `tests/backend/test_revisor_y_mis_envios.py` |
 | PGPCECMC-123 | PR-HU12-03 · Review without permission and manual entry of an imported DOI | `tests/acceptance/test_pr_hu12_03.py` |
 | PGPCECMC-115 | PR-HU09-01 · Dashboard metrics match the manual calculation (works, citations and h-index, per professor and for the School) | `tests/acceptance/test_pr_hu09_01.py` |
 | PGPCECMC-116 | PR-HU09-02 · Dashboard response time with the consolidated base (1015 works, 50 professors) under 10 simultaneous visitors, and the 7 professors without works listed with everything at zero (CA27) | `tests/performance/test_pr_hu09_02_dashboard.py` + `frontend/src/pages/ProfessorsDirectoryPage.ca27.test.jsx` + `frontend/src/pages/ComparePage.ca27.test.jsx` |
