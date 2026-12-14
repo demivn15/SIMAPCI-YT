@@ -168,6 +168,7 @@ def read_dump(path: Path) -> dict[str, list[dict]]:
 
     missing = {"docentes", "publicaciones"} - created
     if missing:
+        memory.close()
         raise SystemExit(f"El volcado no contiene las tablas esperadas: {sorted(missing)}")
 
     def rows(table: str) -> list[dict]:
@@ -180,7 +181,10 @@ def read_dump(path: Path) -> dict[str, list[dict]]:
             })
         return result
 
-    return {"docentes": rows("docentes"), "publicaciones": rows("publicaciones")}
+    try:
+        return {"docentes": rows("docentes"), "publicaciones": rows("publicaciones")}
+    finally:
+        memory.close()  # antes la conexión en memoria quedaba abierta (ResourceWarning)
 
 
 # ---------------------------------------------------------------------------

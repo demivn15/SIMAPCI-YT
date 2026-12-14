@@ -60,7 +60,7 @@ async def validate_and_process_file(file: UploadFile) -> dict:
     file_size += len(chunk)
     if file_size > (MAX_FILE_SIZE_MB * 1024 * 1024):
       raise HTTPException(
-          status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+          status_code=413,  # Content Too Large; el nombre de la constante cambia según la versión de Starlette
           detail=(
               "File size exceeds the maximum limit of"
               f" {MAX_FILE_SIZE_MB}MB."

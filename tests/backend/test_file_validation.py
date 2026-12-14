@@ -79,5 +79,5 @@ def test_upload_exceeds_size_limit(monkeypatch):
         files={"file": ("huge_document.pdf", file_file, "application/pdf")}
     )
 
-    assert response.status_code == status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+    assert response.status_code == 413
     assert "exceeds" in response.json()["detail"].lower()

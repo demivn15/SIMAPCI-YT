@@ -7,7 +7,7 @@ traduce a códigos de estado (igual que user_service.py).
 """
 
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timezone
 from app.models.product import Product
 from app.models.product_bibliometrics import ProductBibliometrics
 from app.models.user import ROLE_REVIEWER, User
@@ -265,7 +265,8 @@ class ProductService:
 
         product.status = decision
         product.reviewed_by = reviewer.id
-        product.reviewed_at = datetime.utcnow()
+        # UTC sin zona, como el resto de fechas (DATETIME de MySQL); utcnow() está obsoleto
+        product.reviewed_at = datetime.now(timezone.utc).replace(tzinfo=None)
         product.review_reason = reason.strip() if reason else None
 
         try:
