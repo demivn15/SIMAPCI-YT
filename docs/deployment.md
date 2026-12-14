@@ -10,7 +10,8 @@ Para desplegarlo: Render → New → Blueprint → seleccionar este repositorio 
 - **No se completó el despliegue desde la terminal**: Render y Koyeb exigen una cuenta y autorizar el acceso al repositorio desde su web; eso no se puede automatizar sin las credenciales de la persona dueña de la cuenta.
 - **El login depende de un servidor LDAP.** El LDAP de pruebas (`docker-compose.yml`, `rroemhild/test-openldap`) corre solo en local. Los planes gratuitos no incluyen un LDAP ni permiten levantar contenedores adicionales, así que en Render se desplegaría la API, pero `POST /api/v1/auth/login` devolvería error 5xx/503 hasta apuntar `LDAP_SERVER_URI` a un directorio accesible por internet.
 - Lo que sí funciona sin LDAP: `GET /` (health check) y la validación de entrada (422).
-- El plan gratuito de Render duerme el servicio tras inactividad (primer request lento) y `secure=False` en la cookie debe pasar a `True` al servir por HTTPS.
+- El plan gratuito de Render duerme el servicio tras inactividad (primer request lento).
+- La cookie de sesión sale con `Secure` (solo por HTTPS, RNF01): `render.yaml` define `COOKIE_SECURE=true`. En local con http va en `false` (`.env.example`).
 - El prototipo estático RED PAPERS se despliega en GitHub Pages desde la rama `prototype` (`.github/workflows/pages.yml` de esa rama).
 
 ## Evidencia de CI

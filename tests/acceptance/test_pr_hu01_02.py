@@ -90,7 +90,23 @@ def test_cp06_la_cookie_de_sesion_no_es_accesible_desde_javascript(registro):
 
 
 def test_cp07_la_cookie_se_puede_marcar_secure_para_produccion(monkeypatch):
-    """CP-07 · RNF01: debe existir una configuración para marcar la cookie como Secure."""
+    """CP-07 · RNF01: debe existir una configuración para marcar la cookie como Secure.
+
+    No basta con que exista COOKIE_SECURE (D-04): con el valor de producción, la cookie del inicio
+    de sesión y la de la renovación salen con «Secure» (solo viajan por HTTPS); en local con http
+    se deja apagado.
+    """
     from app.core.config import settings
 
-    assert hasattr(settings, "COOKIE_SECURE")
+    instalar_directorio(monkeypatch, usuarios=[PROFESOR_CENTINELA])
+    for valor in (True, False):
+        monkeypatch.setattr(settings, "COOKIE_SECURE", valor)
+        # https: un cliente no devuelve una cookie Secure por http, igual que el navegador
+        cliente = TestClient(app, base_url="https://testserver")
+        login = cliente.post(LOGIN_URL, json={"username": PROFESOR["uid"], "password": CLAVE_CENTINELA})
+        assert login.status_code == 200
+        renovacion = cliente.post("/api/v1/auth/refresh")
+        assert renovacion.status_code == 200
+        for respuesta in (login, renovacion):
+            atributos = [parte.strip().lower() for parte in respuesta.headers["set-cookie"].split(";")]
+            assert ("secure" in atributos) is valor
