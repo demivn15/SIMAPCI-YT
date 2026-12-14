@@ -133,14 +133,15 @@ def get_research_lines_network(filters: MetricFilters = Depends(metric_filters),
 @router.get("/networks/periods", response_model=PeriodsResponse)
 def get_periods_network(
     periods: str | None = Query(
-        None, max_length=120, description="Periodos AAAA-AAAA separados por coma (por defecto 2014-2018,2019-2022,2023-2026)"
+        None, max_length=120, description="Periodos AAAA-AAAA separados por coma (por defecto 2014-2018,2019-2022,2023-2026, ajustados a las obras y al filtro de años)"
     ),
     filters: MetricFilters = Depends(metric_filters),
     db: Session = Depends(get_db),
 ):
     """Co-authorship network per period, to compare how collaboration grows."""
     try:
-        parsed = network_service.parse_periods(periods)
+        # Sin periodos elegidos, el servicio los ajusta a las obras y al filtro de años.
+        parsed = network_service.parse_periods(periods) if periods and periods.strip() else None
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error))
     return network_service.periods_network(db, filters, parsed)
