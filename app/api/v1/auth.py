@@ -5,7 +5,7 @@ Description: Expose login endpoint; receive user credentials, run them through L
 """
 
 import re
-from app.api.deps import get_current_professor
+from app.api.deps import get_current_member
 from app.core.config import settings
 from app.core.security import create_access_token, revoke_access_token
 from app.db.session import get_db
@@ -117,10 +117,14 @@ def login(credentials: LoginRequest, response: Response, db: Session = Depends(g
     }
 
 @router.get("/me")
-def get_current_user_profile(current_user: dict = Depends(get_current_professor)):
+def get_current_user_profile(current_user: dict = Depends(get_current_member)):
     """
-    Validates the session cookie and returns the currently logged-in professor's profile.
+    Validates the session cookie and returns the currently logged-in user's profile.
     Used by the frontend on initial load/refresh to restore session state.
+
+    D-24: every role of the system (professor, dean and council reviewer) gets its own profile.
+    With the professor guard, a council member got 403 here and the frontend treated them as a
+    visitor.
     """
     return {
         "username": current_user["username"],
@@ -146,7 +150,7 @@ def logout(response: Response, access_token: str | None = Cookie(default=None)):
 @router.post("/refresh")
 def refresh_session(
     response: Response,
-    current_user: dict = Depends(get_current_professor),
+    current_user: dict = Depends(get_current_member),  # D-24: también el revisor del consejo
     db: Session = Depends(get_db),
 ):
     """

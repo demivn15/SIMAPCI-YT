@@ -304,6 +304,18 @@ def get_pending_review_queue(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
 
+@router.get("/mine", response_model=List[ProductResponse], status_code=status.HTTP_200_OK)
+def get_my_products(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_professor),
+):
+    """
+    Products of the signed-in professor in every status, newest first («Mis envíos»): pending
+    council review, verified or rejected with its reason (CA23, CA36).
+    """
+    return ProductService.get_own_products(db, current_user.get("user_id"))
+
+
 @router.patch("/{product_id}/review", response_model=ProductResponse, status_code=status.HTTP_200_OK)
 def review_product_decision(
     product_id: str,

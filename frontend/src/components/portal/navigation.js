@@ -2,8 +2,20 @@
  * Pestañas del portal (PortalLayout). Las públicas son iguales para el visitante y el profesor;
  * el profesor ve además «Mi panel». Las tres primeras públicas van en la barra inferior móvil.
  * El decano ve lo del profesor y además «Comparar docentes», que solo es suya (pedido del cliente).
+ * El Revisor del consejo ve «Revisión» (HU12) y las pestañas públicas.
  */
-import { Bell, BookOpen, GitCompareArrows, HelpCircle, Home, LayoutDashboard, Network, Users } from 'lucide-react';
+import {
+  Bell,
+  BookOpen,
+  ClipboardCheck,
+  FileStack,
+  GitCompareArrows,
+  HelpCircle,
+  Home,
+  LayoutDashboard,
+  Network,
+  Users,
+} from 'lucide-react';
 
 export const BRAND_NAME = 'SIMAPCI';
 
@@ -22,15 +34,25 @@ export const DEAN_TABS = [
   { to: '/comparar', label: 'Comparar docentes', short: 'Comparar', icon: GitCompareArrows },
 ];
 
-/** El panel también está activo mientras se registra un producto (/products/new). */
+/** El panel también está activo mientras se registra un producto (/products/new) o se importa de ORCID. */
 const PROFESSOR_TABS = [
-  { to: '/dashboard', label: 'Mi panel', short: 'Mi panel', icon: LayoutDashboard, also: ['/products/new'] },
+  {
+    to: '/dashboard',
+    label: 'Mi panel',
+    short: 'Mi panel',
+    icon: LayoutDashboard,
+    also: ['/products/new', '/importar-orcid'],
+  },
+  { to: '/mis-envios', label: 'Mis envíos', short: 'Envíos', icon: FileStack },
   { to: '/notificaciones', label: 'Notificaciones', short: 'Avisos', icon: Bell },
 ];
 
-/** El Revisor aún no tiene pantalla propia (pendiente): ve las pestañas públicas. */
+/** El Revisor del consejo: la cola de revisión (HU12, CA35 y CA36). */
+export const REVIEWER_TABS = [{ to: '/revision', label: 'Revisión', short: 'Revisión', icon: ClipboardCheck }];
+
 export function tabsForRole(role) {
   if (role === 'dean') return [...PROFESSOR_TABS, ...PUBLIC_TABS, ...DEAN_TABS];
+  if (role === 'reviewer') return [...REVIEWER_TABS, ...PUBLIC_TABS];
   return role === 'professor' ? [...PROFESSOR_TABS, ...PUBLIC_TABS] : PUBLIC_TABS;
 }
 

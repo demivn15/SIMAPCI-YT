@@ -54,7 +54,7 @@ describe('PortalLayout', () => {
   it('al profesor le agrega «Mi panel», su nombre y «Cerrar sesión»', () => {
     Object.assign(auth, { user: { name: 'Ana Morales', role: 'professor' }, isAuthenticated: true });
     renderAt('/inicio');
-    expect(tabNames()).toEqual(['Mi panel', 'Notificaciones', ...PUBLIC]);
+    expect(tabNames()).toEqual(['Mi panel', 'Mis envíos', 'Notificaciones', ...PUBLIC]);
     expect(screen.getByText('Ana Morales')).toBeInTheDocument();
     expect(screen.getByText('Profesor')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Cerrar sesión/ })).toBeInTheDocument();
@@ -64,14 +64,14 @@ describe('PortalLayout', () => {
   it('el decano ve lo del profesor y además «Comparar docentes»', () => {
     Object.assign(auth, { user: { name: 'Decana Ruiz', role: 'dean' }, isAuthenticated: true });
     renderAt('/inicio');
-    expect(tabNames()).toEqual(['Mi panel', 'Notificaciones', ...PUBLIC, 'Comparar docentes']);
+    expect(tabNames()).toEqual(['Mi panel', 'Mis envíos', 'Notificaciones', ...PUBLIC, 'Comparar docentes']);
     expect(screen.getByText('Decano')).toBeInTheDocument();
   });
 
-  it('el Revisor ve las pestañas públicas (su pantalla aún no existe) y su rol', () => {
+  it('el Revisor ve su pestaña «Revisión», las públicas y su rol', () => {
     Object.assign(auth, { user: { name: 'Rita', role: 'reviewer' }, isAuthenticated: true });
     renderAt('/inicio');
-    expect(tabNames()).toEqual(PUBLIC);
+    expect(tabNames()).toEqual(['Revisión', ...PUBLIC]);
     expect(screen.getByText('Revisor')).toBeInTheDocument();
   });
 
