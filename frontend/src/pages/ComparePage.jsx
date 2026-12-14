@@ -142,7 +142,9 @@ export default function ComparePage() {
     })),
   });
 
-  const professors = useMemo(() => professorsQuery.data ?? [], [professorsQuery.data]);
+  // CA27: los profesores sin obras vienen en la lista con todo en cero, pero no tienen ficha que
+  // comparar; se quedan fuera, como antes.
+  const professors = useMemo(() => (professorsQuery.data ?? []).filter((p) => p.products > 0), [professorsQuery.data]);
   const metricsById = useMemo(() => new Map(professors.map((p) => [p.id, p])), [professors]);
   const networkById = useMemo(
     () => new Map((networkQuery.data?.professors ?? []).map((p) => [p.id, p])),

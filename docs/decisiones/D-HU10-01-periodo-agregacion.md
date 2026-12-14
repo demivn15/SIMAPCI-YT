@@ -70,6 +70,9 @@ En el código no aparece agregación por semestre: no hay referencias a «semest
 - **CA28** (evolución de la producción en el tiempo): se cumple con una serie anual en
   `GET /metrics/timeline`, consumida por el dashboard público (`/inicio`, `PublicMetricsPage`).
   Los criterios que hablen de «periodo» deben leerse como **año o rango de años**.
+- **CA30** (periodos sin publicaciones): los años sin obras dentro del periodo aparecen con
+  total 0, sin huecos (`timeline_points()`). El periodo va del primer al último año con obras,
+  o el que fija el filtro de años. Ver PR-HU10-01 (PGPCECMC-117).
 - Si el cliente necesitara el semestre en el futuro, haría falta una historia nueva:
   agregar el campo `publication_date`, migrar los datos, adaptar ORCID y el registro manual,
   y agregar `granularity=year|semester` a `/metrics/timeline`.

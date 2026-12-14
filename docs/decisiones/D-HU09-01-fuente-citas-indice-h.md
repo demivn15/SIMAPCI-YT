@@ -70,8 +70,10 @@ script `completar_openalex.py` corrige eso consultando OpenAlex.
 - **CA26** (índice h con la definición estándar): se cumple con `metrics_service.h_index()`.
 - **CA27** (un profesor sin datos aparece sin errores y sin datos inventados): un profesor
   con obras pero sin citas conocidas aparece con citas 0 e índice h 0. Un profesor sin obras
-  verificadas no aparece en la lista, y su perfil responde 404 con un mensaje claro. Ver la
-  evidencia de T-HU09-02 (PGPCECMC-72).
+  verificadas aparece en la lista con obras, citas e índice h en 0, sin periodo ni línea y sin
+  enlace a una ficha; su perfil responde 404 con un mensaje claro. Ver la evidencia de T-HU09-02
+  (PGPCECMC-72) y PR-HU09-02 (PGPCECMC-116), cuyo resultado esperado pide que aparezca en cero
+  (cambio del 13/12/2026; antes no aparecía en la lista).
 - **CA28** (evolución de HU10): la serie anual usa las mismas citas conocidas. Ver D-HU10-01.
 
 ## 5. Limitaciones que conviene comunicar

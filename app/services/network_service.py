@@ -21,9 +21,8 @@ Reglas:
 - Las obras «Por clasificar» no son una línea de investigación: no entran a la red de líneas ni
   definen la línea principal de un profesor que tiene obras clasificadas.
 
-Sin caché: con unas 800 obras y unas 30 personas, el grafo y todas sus centralidades se
-calculan en milisegundos. Si el catálogo crece, se puede cachear por combinación de filtros
-más el `max(updated_at)` de los productos.
+Las vistas de la API guardan su resultado en el caché de las métricas (T-HU09-04, ver
+metrics_cache.py), que se invalida en cuanto cambian los datos.
 """
 
 from __future__ import annotations
@@ -37,6 +36,7 @@ import networkx as nx
 from sqlalchemy.orm import Session
 
 from app.models.user import FACULTY_ROLES, User
+from app.services.metrics_cache import cached
 from app.services.metrics_service import (
     NO_FILTERS,
     MetricFilters,
@@ -44,8 +44,10 @@ from app.services.metrics_service import (
     is_external_institution,
     load_works,
     professor_summary,
+    professors_without_works,
     timeline_points,
     works_by_professor,
+    zero_summary,
 )
 
 COMMUNITY_SEED = 42
@@ -212,6 +214,7 @@ def _school_network(db: Session, filters: MetricFilters, department_only: bool =
 # 2. Vistas de la API
 # ---------------------------------------------------------------------------
 
+@cached("network_service.network")
 def network(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     """Métricas del grafo de coautoría y centralidades de cada profesor."""
     _, _, graph, communities, values = _school_network(db, filters, department_only=True)
@@ -230,19 +233,27 @@ def network(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     return {"summary": graph_summary(graph, communities), "professors": professors}
 
 
+@cached("network_service.professors_with_network")
 def professors_with_network(db: Session, filters: MetricFilters = NO_FILTERS) -> list[dict]:
-    """Métricas por profesor (CA25) con su departamento, intermediación y comunidad."""
+    """Métricas por profesor (CA25) con su departamento, intermediación y comunidad.
+
+    Los profesores sin obras aparecen con sus métricas en cero y sin posición en la red (CA27).
+    """
     works, users, _, _, values = _school_network(db, filters)
     items = []
-    for professor_id, own in works_by_professor(works).items():
+    per_professor = works_by_professor(works)
+    for professor_id, own in per_professor.items():
         item = professor_summary(users[professor_id], own)
         item["betweenness"] = values[professor_id]["betweenness"]
         item["community"] = values[professor_id]["community"]
         items.append(item)
+    for user in professors_without_works(users, per_professor, filters):
+        items.append({**zero_summary(user), "betweenness": None, "community": None})
     items.sort(key=lambda item: (-item["products"], item["full_name"]))
     return items
 
 
+@cached("network_service.coauthorship")
 def coauthorship(db: Session, filters: MetricFilters = NO_FILTERS) -> dict:
     _, _, graph, communities, values = _school_network(db, filters, department_only=True)
     nodes = [
