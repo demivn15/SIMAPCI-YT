@@ -67,6 +67,10 @@ class InactiveAccountError(AccountProvisioningError):
     """La cuenta existe pero fue desactivada."""
 
 
+class NonInstitutionalEmailError(AccountProvisioningError):
+    """El directorio entregó un correo que no es del dominio institucional (CA02)."""
+
+
 # --- Servicio -----------------------------------------------------------------
 
 def _utcnow() -> datetime:
@@ -92,7 +96,9 @@ class UserService:
         return db.scalar(select(User).where(User.email == _normalize(email)))
 
     @classmethod
-    def provision_from_ldap(cls, db: Session, identity: LdapIdentity) -> ProvisioningResult:
+    def provision_from_ldap(
+        cls, db: Session, identity: LdapIdentity, allowed_domain: str | None = None
+    ) -> ProvisioningResult:
         """Devuelve la cuenta del usuario autenticado, creándola si es su primer acceso.
 
         Reglas:
@@ -101,6 +107,8 @@ class UserService:
         3. Si no existe: se crea con rol "professor" (o "dean" si está en el grupo del decano) y
            estado activo. En cada acceso el rol de decano se sincroniza con el directorio.
         4. Un correo nunca puede quedar en dos cuentas (CA02).
+        5. Si se indica `allowed_domain`, solo se acepta un correo de ese dominio, tanto en el
+           primer acceso como en los siguientes (CA02, PR-HU01-01 CP-05).
         """
 
         username = _normalize(identity.username)
@@ -111,6 +119,9 @@ class UserService:
             raise IncompleteIdentityError("El directorio institucional no devolvió un nombre de usuario.")
         if not email:
             raise IncompleteIdentityError("El directorio institucional no devolvió un correo para este usuario.")
+        domain = _normalize(allowed_domain)
+        if domain and not email.endswith("@" + domain.lstrip("@")):
+            raise NonInstitutionalEmailError(f"Solo se aceptan correos institucionales (@{domain.lstrip('@')}).")
 
         existing = cls.get_by_username(db, username)
         if existing is not None:

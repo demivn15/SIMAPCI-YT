@@ -9,9 +9,9 @@ que devuelve la identidad de cada caso; la BD es SQLite (tests/conftest.py).
 Cada prueba corresponde a un caso del documento PR-HU01-01 (CP-01 ... CP-06).
 """
 
-import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import settings
 from app.main import app
 from app.models.user import User
 from app.services.ldap_service import LDAPService
@@ -93,12 +93,13 @@ def test_cp04_email_already_registered_with_different_case_is_rejected(monkeypat
     assert db_session.query(User).count() == 1
 
 
-@pytest.mark.skip(
-    reason="T-HU01-02 (PGPCECMC-19): el dominio institucional lo garantiza el directorio de la "
-    "universidad (acordado con TICs); el login solo acepta cuentas institucionales.",
-)
 def test_cp05_external_email_domain_is_rejected(monkeypatch, db_session):
-    """CP-05 · CA02: correo de dominio externo -> se rechaza con motivo y no se crea cuenta."""
+    """CP-05 · CA02: correo de dominio externo -> se rechaza con motivo y no se crea cuenta.
+
+    El dominio aceptado es el de producción (LDAP_ALLOWED_EMAIL_DOMAIN); el LDAP de prueba del
+    equipo usa otro dominio y por eso, sin ese valor, no se comprueba.
+    """
+    monkeypatch.setattr(settings, "LDAP_ALLOWED_EMAIL_DOMAIN", "yachaytech.edu.ec")
     _ldap_returns(monkeypatch, {**INSTITUTIONAL, "username": "externo", "email": "externo@gmail.com"})
     response = _login(username="externo")
 

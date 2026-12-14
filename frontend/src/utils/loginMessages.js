@@ -10,6 +10,8 @@
 export const LOGIN_ERROR_MESSAGES = {
   invalidCredentials: 'Usuario o contraseña incorrectos. Revisa tus datos e inténtalo de nuevo.',
   inactiveAccount: 'Tu cuenta está desactivada. Comunícate con la ECMC para reactivarla.',
+  nonInstitutionalEmail:
+    'Solo se puede entrar con una cuenta de correo institucional de Yachay Tech. Comunícate con la ECMC.',
   emailConflict: 'Tu correo institucional ya está asociado a otra cuenta. Comunícate con la ECMC.',
   incompleteForm: 'Completa tu usuario y tu contraseña.',
   serviceUnavailable: 'El servicio de acceso no responde. Inténtalo de nuevo en unos minutos.',
@@ -33,7 +35,10 @@ export function getLoginErrorMessage(error) {
     case 401:
       return LOGIN_ERROR_MESSAGES.invalidCredentials;
     case 403:
-      return LOGIN_ERROR_MESSAGES.inactiveAccount;
+      // CA02: el backend marca con un código el correo que no es del dominio institucional
+      return error.response.data?.detail?.code === 'non_institutional_email'
+        ? LOGIN_ERROR_MESSAGES.nonInstitutionalEmail
+        : LOGIN_ERROR_MESSAGES.inactiveAccount;
     case 409:
       return LOGIN_ERROR_MESSAGES.emailConflict;
     case 422:

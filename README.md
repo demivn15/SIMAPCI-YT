@@ -46,6 +46,7 @@ A secure, scalable, role-based authentication and authorization web application 
 2. **Authorization (Role-Based Access Control - RBAC):**
    * Upon successful credential bind, the backend checks group membership against `LDAP_PROFESSOR_GROUP_CN` (either via the `memberOf` attribute or explicit group container lookup).
    * Dean profile: members of the optional `LDAP_DEAN_GROUP_CN` group sign in with role `dean`. The dean keeps every professor function and is the only role that sees «Comparar docentes». In the mock directory, `LDAP_DEAN_GROUP_CN=ship_crew` lets `fry` / `fry` sign in as dean.
+   * Institutional domain: with `LDAP_ALLOWED_EMAIL_DOMAIN` set (production: `yachaytech.edu.ec`), an email from another domain is rejected even if the directory returns it (CA02, PR-HU01-01 CP-05). Leave it empty with the test directory, whose emails are `@planetexpress.com`.
 3. **Session Management (Stateless JWT in HttpOnly Cookies):**
    * Once authenticated and authorized, the backend issues an `HS256`-signed JWT token containing user identity details and role assertions.
    * The token is returned in a secure `HttpOnly`, `SameSite=Lax` cookie to prevent Cross-Site Scripting (XSS) and mitigate Cross-Site Request Forgery (CSRF).
@@ -230,7 +231,7 @@ A secure, scalable, role-based authentication and authorization web application 
 | `GET` | `/api/v1/notifications` | Professor session | The professor's own notifications with the unread count. `only_unread`, `limit` (1-100) and `offset` |
 | `PATCH` | `/api/v1/notifications/{id}/read` | Professor session | Marks one of the professor's own notifications as read. `404` if it does not exist or belongs to someone else |
 
-Login status codes: `401` invalid credentials or not a professor · `403` inactive account · `409` email already linked to another account · `502` the directory returned an incomplete identity · `503` directory unreachable. Integration status codes: `400` malformed identifier · `404` no data · `503` external service unavailable. Upload status codes: `400` not a PDF or PDF that cannot be read · `413` over the size limit.
+Login status codes: `401` invalid credentials or not a professor · `403` inactive account, or an email outside `LDAP_ALLOWED_EMAIL_DOMAIN` (`detail.code` = `non_institutional_email`) · `409` email already linked to another account · `502` the directory returned an incomplete identity · `503` directory unreachable. Integration status codes: `400` malformed identifier · `404` no data · `503` external service unavailable. Upload status codes: `400` not a PDF or PDF that cannot be read · `413` over the size limit.
 
 ### Frontend Routes
 

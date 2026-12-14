@@ -16,6 +16,7 @@ from app.services.user_service import (
     InactiveAccountError,
     IncompleteIdentityError,
     LdapIdentity,
+    NonInstitutionalEmailError,
     UserService,
 )
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
@@ -68,6 +69,7 @@ def login(credentials: LoginRequest, response: Response, db: Session = Depends(g
                 email=user_data["email"],
                 is_dean=bool(user_data.get("is_dean")),
             ),
+            allowed_domain=settings.LDAP_ALLOWED_EMAIL_DOMAIN,
         )
     except EmailAlreadyRegisteredError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
@@ -75,6 +77,12 @@ def login(credentials: LoginRequest, response: Response, db: Session = Depends(g
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except IncompleteIdentityError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+    except NonInstitutionalEmailError as exc:
+        # El código permite a la pantalla distinguir este 403 del de una cuenta desactivada.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "non_institutional_email", "message": str(exc)},
+        ) from exc
 
     user = provisioning.user
 
