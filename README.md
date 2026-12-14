@@ -352,6 +352,8 @@ Closed, in the order they were fixed: **D-05** (review routes answered `403` to 
 
 Client decision (13 Dec 2026): the PDF upload limit stays at **25 MB**, as in the code and PR-HU04-02 CP-04. The **10 MB** in T-HU04-03 is superseded (PGPCECMC-42).
 
+**D-18** to **D-21**, found on 8 and 12 Dec 2026 and fixed together in `fix/D18-D21-colaboraciones-y-aviso-cuenta`: **D-18** — with the department filter, the Collaborations co-authorship network showed professors from other departments and links between two people outside it; **D-19** — «Por clasificar» was treated as a research line, in the lines network and as a professor's main line; **D-20** — the network periods were fixed at 2014-2026, so works before 2014 never appeared and an earlier year filter left every period empty; **D-21** — after the first login the browser did not show the account-created notice (CA01), because the redirect to the dashboard lost that state, while the screen test passed because it mounted the dashboard with the state already set. Their test cases are in `tests/backend/test_colaboraciones_filtros.py` (D-18 to D-20) and `frontend/src/pages/LoginPage.primer-acceso.test.jsx` CP-05 (D-21).
+
 **D-22** and **D-23**, found by PR-HU11-01 and PR-HU11-02 and fixed with them: **D-22** — the download file name (and the PDF's generation date) used the UTC date, so a download after 19:00 in Ecuador carried the next day's date, against the HU11 contract (America/Guayaquil); **D-23** — if file generation returned an empty file it was still handed over as a valid download (200 with a file name); now a failed or empty generation answers 500 without internal details. Their test cases are PR-HU11-01 CP-06 and PR-HU11-02 CP-03.
 
 ---
