@@ -13,12 +13,26 @@ formato pedido; `render_export` elige el generador según `format`.
 
 import csv
 import io
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fpdf import FPDF
 from openpyxl import Workbook
 
 from app.services.catalog_service import CatalogCriteria, EXPORT_COLUMNS, ExportRow
+
+# D-22: la fecha del archivo es la de Ecuador (contrato, sección 2), no la UTC del servidor. Sin la
+# base de zonas horarias (Windows sin tzdata) se usa UTC-5, que es la misma: Ecuador no cambia de hora.
+try:
+    ECMC_TIMEZONE = ZoneInfo("America/Guayaquil")
+except ZoneInfoNotFoundError:
+    ECMC_TIMEZONE = timezone(timedelta(hours=-5), "America/Guayaquil")
+
+
+def export_date() -> date:
+    """Fecha de generación de la descarga en Ecuador, para el nombre del archivo y el PDF."""
+    return datetime.now(ECMC_TIMEZONE).date()
+
 
 # BOM UTF-8: hace que Excel reconozca los acentos al abrir el CSV con doble clic.
 BOM = "﻿"
@@ -183,7 +197,7 @@ def catalog_pdf(rows: list[ExportRow], filters: CatalogCriteria) -> bytes:
     pdf.set_font("Helvetica", "B", 14)
     pdf.cell(0, 8, _latin1("Producción científica verificada — ECMC"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 9)
-    pdf.cell(0, 5, _latin1(f"Generado el {date.today():%d/%m/%Y} · {len(rows)} obra(s)"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, _latin1(f"Generado el {export_date():%d/%m/%Y} · {len(rows)} obra(s)"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(0, 5, _latin1(f"Filtros: {_filters_label(filters)}"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
 

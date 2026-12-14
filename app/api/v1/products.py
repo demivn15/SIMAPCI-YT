@@ -2,7 +2,6 @@
 File: app/api/v1/products.py
 Description: API router for managing scientific products, ORCID imports, and council reviews (HU03, HU12).
 """
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
@@ -26,7 +25,7 @@ from app.schemas.product import (
     ResearchLineUpdate,
     ReviewDecisionSchema,
 )
-from app.services.catalog_export import render_export
+from app.services.catalog_export import export_date, render_export
 from app.services.catalog_service import (
     CatalogCriteria,
     CatalogExportTooLarge,
@@ -183,6 +182,9 @@ def get_catalog_years(db: Session = Depends(get_db)):
     return catalog_year_range(db)
 
 
+EXPORT_FAILED = "No se pudo generar el archivo. Inténtelo de nuevo en unos minutos."
+
+
 @router.get("/catalog/export")
 def export_catalog(
     format: Annotated[
@@ -229,8 +231,15 @@ def export_catalog(
     if not rows:
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-    content, media_type, extension = render_export(format, rows, filters)
-    filename = f"simapci-produccion-{datetime.now(timezone.utc):%Y%m%d}.{extension}"
+    # D-23: si la generación falla o deja un archivo vacío, se informa (500 sin trazas, contrato
+    # sección 2) en vez de entregar un archivo vacío o a medias como si fuera una descarga válida.
+    try:
+        content, media_type, extension = render_export(format, rows, filters)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=EXPORT_FAILED) from exc
+    if not content:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=EXPORT_FAILED)
+    filename = f"simapci-produccion-{export_date():%Y%m%d}.{extension}"
     return Response(
         content=content,
         media_type=media_type,
